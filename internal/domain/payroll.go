@@ -6,6 +6,7 @@ import (
 	"github.com/shopspring/decimal"
 )
 
+// LABEL JENIS BARIS DI SLIP.
 type KomponenGaji string
 
 const (
@@ -17,6 +18,7 @@ const (
 	KomponenKoreksi      KomponenGaji = "KOREKSI"
 )
 
+// HASIL: RINGKASAN GAJI 1 PEKERJA.
 type HasilGaji struct {
 	ID           int
 	PeriodeID    int
@@ -36,6 +38,7 @@ type HasilGaji struct {
 	DihitungPada time.Time
 }
 
+// HASIL: 1 BARIS RINCIAN DI SLIP.
 type RincianGaji struct {
 	ID          int
 	HasilGajiID int
@@ -49,6 +52,7 @@ type RincianGaji struct {
 	KoreksiID   *int
 }
 
+// DATA KASBON UNTUK HALAMAN WEB.
 type Kasbon struct {
 	ID            int
 	PekerjaID     int
@@ -61,6 +65,7 @@ type Kasbon struct {
 	SisaSaldo     decimal.Decimal
 }
 
+// CATATAN POTONGAN KASBON.
 type PotonganKasbon struct {
 	ID          int
 	KasbonID    int
@@ -68,6 +73,7 @@ type PotonganKasbon struct {
 	Jumlah      decimal.Decimal
 }
 
+// DATA KOREKSI: DIPAKAI BAGIAN KOREKSI.
 type Koreksi struct {
 	ID                  int
 	Jenis               string // ABSENSI / MANUAL

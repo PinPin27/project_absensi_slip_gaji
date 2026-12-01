@@ -5,26 +5,29 @@ import (
 	"sort"
 	"time"
 
-	"github.com/shopspring/decimal"
 	"project_absensi_slip_gaji/internal/domain"
+
+	"github.com/shopspring/decimal"
 )
 
 func init() {
 	decimal.DivisionPrecision = 32
 }
 
+// ENGINE SETTINGS: DAFTAR ATURAN KALKULATOR GAJI.
 type EngineSettings struct {
-	ToleransiTerlambatMnt int             // default 15
-	PotonganTerlambatJam  decimal.Decimal // default 1
-	LemburPembulatanMnt   int             // default 50
-	LemburFaktorJam1      decimal.Decimal // default 1.5
-	LemburFaktorBerikut   decimal.Decimal // default 2.0
-	JamPerHari            decimal.Decimal // default 8
-	JamPerBulan           decimal.Decimal // default 173
-	KasbonMaksPersen      decimal.Decimal // default 30
-	KasbonBasisHarian     string          // UPAH_HARIAN / GAJI_PERIODE
+	ToleransiTerlambatMnt int
+	PotonganTerlambatJam  decimal.Decimal
+	LemburPembulatanMnt   int
+	LemburFaktorJam1      decimal.Decimal
+	LemburFaktorBerikut   decimal.Decimal
+	JamPerHari            decimal.Decimal
+	JamPerBulan           decimal.Decimal
+	KasbonMaksPersen      decimal.Decimal
+	KasbonBasisHarian     string
 }
 
+// VALUE ATURAN DEFAULT KALKULATOR GAJI.
 func DefaultSettings() EngineSettings {
 	return EngineSettings{
 		ToleransiTerlambatMnt: 15,
@@ -39,12 +42,14 @@ func DefaultSettings() EngineSettings {
 	}
 }
 
+// BAHAN: 1 UTANG KASBON.
 type KasbonItem struct {
 	ID         int
 	Tanggal    time.Time
 	SisaJumlah decimal.Decimal
 }
 
+// BAHAN: 1 KOREKSI GAJI.
 type KoreksiItem struct {
 	ID        int
 	AbsensiID *int
@@ -52,23 +57,26 @@ type KoreksiItem struct {
 	Alasan    string
 }
 
+// BAHAN: SEMUA DATA UNTUK HITUNG GAJI.
 type HitungInput struct {
 	Pekerja     domain.Pekerja
 	RiwayatUpah []domain.RiwayatUpah
 	Periode     domain.Periode
 	Absensi     []domain.Absensi
-	HariLibur   map[string]bool // key: YYYY-MM-DD
+	HariLibur   map[string]bool
 	Shifts      map[int]domain.Shift
 	KasbonList  []KasbonItem
 	KoreksiList []KoreksiItem
 	Settings    EngineSettings
 }
 
+// HASIL: 1 UTANG KASBON DIPOTONG DARI GAJI.
 type PotonganKasbonOutput struct {
 	KasbonID int
 	Jumlah   decimal.Decimal
 }
 
+// HASIL: HITUNG GAJI PEKERJA.
 type HitungOutput struct {
 	HasilGaji       domain.HasilGaji
 	Rincian         []domain.RincianGaji
@@ -76,9 +84,10 @@ type HitungOutput struct {
 	SisaSaldoKasbon decimal.Decimal
 }
 
-// HitungUpahPerJam menghitung upah per jam (Section 5.2):
-// harian = upah harian ÷ 8, bulanan = gaji bulanan ÷ 173
+// HITUNG UPAH PER JAM BERDASARKAN JENIS PEKERJA.
 func HitungUpahPerJam(jenis domain.JenisPekerja, upahHarian decimal.Decimal, gajiBulanan *decimal.Decimal, jamPerHari, jamPerBulan decimal.Decimal) decimal.Decimal {
+
+	// PEKERJA HARIAN.
 	if jenis == domain.JenisHarian {
 		if jamPerHari.IsZero() {
 			jamPerHari = decimal.NewFromInt(8)
@@ -86,6 +95,7 @@ func HitungUpahPerJam(jenis domain.JenisPekerja, upahHarian decimal.Decimal, gaj
 		return upahHarian.Div(jamPerHari)
 	}
 
+	// PEKERJA BULANAN.
 	if jamPerBulan.IsZero() {
 		jamPerBulan = decimal.NewFromInt(173)
 	}
@@ -95,31 +105,35 @@ func HitungUpahPerJam(jenis domain.JenisPekerja, upahHarian decimal.Decimal, gaj
 	return decimal.Zero
 }
 
-// HitungJamLemburDibayar mengubah menit lembur menjadi jam bayar (Section 5.5):
-// menit_lembur ÷ 60 (jam penuh) + 1 jika sisa menit ≥ 50, selain itu dibuang.
+// HITUNG JAM LEMBUR YANG DIBAYAR BERDASARKAN MENIT LEMBUR DAN PEMBULATAN.
 func HitungJamLemburDibayar(menitLembur, pembulatanMnt int) int {
+
+	// HITUNGAN.
 	if menitLembur <= 0 {
 		return 0
 	}
+
 	fullHours := menitLembur / 60
 	remMinutes := menitLembur % 60
+
+	// PEMBULATAN.
 	if remMinutes >= pembulatanMnt {
 		fullHours++
 	}
 	return fullHours
 }
 
-// HitungNilaiLembur menghitung tarif lembur (Section 5.5):
-// Jam ke-1 = 1.5 × upah/jam, jam ke-2 dan seterusnya = 2 × upah/jam
+// HITUNG NILAI LEMBUR BERDASARKAN JAM DIBAYAR, UPAH PER JAM, DAN FAKTOR LEMBUR.
 func HitungNilaiLembur(jamDibayar int, upahPerJam, faktor1, faktorBerikut decimal.Decimal) decimal.Decimal {
+
+	// DIANGGEP NGGA LEMBUR.
 	if jamDibayar <= 0 {
 		return decimal.Zero
 	}
 
-	// Jam pertama
 	total := faktor1.Mul(upahPerJam)
 
-	// Jam ke-2 dan seterusnya
+	// JAM BERIKUTNYA.
 	if jamDibayar > 1 {
 		jamSisa := decimal.NewFromInt(int64(jamDibayar - 1))
 		tambahan := jamSisa.Mul(faktorBerikut).Mul(upahPerJam)
@@ -129,12 +143,12 @@ func HitungNilaiLembur(jamDibayar int, upahPerJam, faktor1, faktorBerikut decima
 	return total
 }
 
-// AmbilUpahPadaTanggal mencari riwayat upah yang berlaku pada tanggal tertentu (Section 5.2):
-// baris riwayat_upah dengan berlaku_mulai terbesar yang <= tanggal
+// AMBIL UPAH DARI RIWAYAT YANG BERLAKU DI TANGGAL ITU.
 func AmbilUpahPadaTanggal(riwayat []domain.RiwayatUpah, tanggal time.Time) *domain.RiwayatUpah {
 	var best *domain.RiwayatUpah
 	targetDate := tanggal.Format("2006-01-02")
 
+	// CARI UPAH TERBARU YANG SUDAH BERLAKU.
 	for i := range riwayat {
 		mulaiDate := riwayat[i].BerlakuMulai.Format("2006-01-02")
 		if mulaiDate <= targetDate {
@@ -146,11 +160,13 @@ func AmbilUpahPadaTanggal(riwayat []domain.RiwayatUpah, tanggal time.Time) *doma
 	return best
 }
 
-// HitungGajiPekerja adalah fungsi murni utama untuk menghitung gaji seorang pekerja dalam satu periode.
+// HITUNG GAJI PEKERJA BERDASARKAN INPUT.
 func HitungGajiPekerja(input HitungInput) HitungOutput {
-	st := input.Settings
-	p := input.Pekerja
 
+	st := input.Settings // ATURAN.
+	p := input.Pekerja   // TARGET SALAH SATU PEKERJA.
+
+	// VARIABEL HITUNGAN: DEFAULT NOL
 	var rincianList []domain.RincianGaji
 	gajiPokok := decimal.Zero
 	totalLembur := decimal.Zero
@@ -160,26 +176,28 @@ func HitungGajiPekerja(input HitungInput) HitungOutput {
 	totalPotAlpa := decimal.Zero
 	totalKoreksi := decimal.Zero
 
-	// Map absensi berdasarkan tanggal (YYYY-MM-DD)
+	// INDEX ABSENSI PER TANGGAL UNTUK CEPAT CARI.
 	absensiPerTanggal := make(map[string]domain.Absensi)
 	for _, a := range input.Absensi {
 		absensiPerTanggal[a.Tanggal.Format("2006-01-02")] = a
 	}
 
-	// 1. HITUNG GAJI POKOK & ALPA
+	// 1A. GAJI POKOK: PEKERJA HARIAN .
 	if p.Jenis == domain.JenisHarian {
-		// PEKERJA HARIAN (Section 5.6):
-		// Gaji pokok = Σ upah_harian(tanggal) untuk setiap hari berstatus HADIR di periode
+		// CEK ABSENSI SATU PER SATU.
 		for _, a := range input.Absensi {
 			if a.Status == domain.StatusHadir {
+				// HADIR: TAMBAH 1 HARI, AMBIL UPAH DI TANGGAL ITU.
 				totalHariHadir++
 				upah := AmbilUpahPadaTanggal(input.RiwayatUpah, a.Tanggal)
 				rate := decimal.Zero
 				if upah != nil {
 					rate = upah.UpahHarian
 				}
+				// TAMBAHKAN KE GAJI POKOK.
 				gajiPokok = gajiPokok.Add(rate)
 
+				// CATAT 1 BARIS DI SLIP.
 				tgl := a.Tanggal
 				qty := decimal.NewFromInt(1)
 				rincianList = append(rincianList, domain.RincianGaji{
@@ -194,39 +212,43 @@ func HitungGajiPekerja(input HitungInput) HitungOutput {
 			}
 		}
 	} else {
-		// PEKERJA BULANAN (Section 5.6):
-		// N = jumlah hari kerja dalam periode (Senin-Sabtu, bukan libur)
-		// Hari kerja efektif = hari kerja antara max(mulai_periode, mulai_kerja) dan min(selesai_periode, berhenti)
+		// 1B. GAJI POKOK: PEKERJA BULANAN.
 		var semuaHariKerja []time.Time
 		var hariKerjaEfektif []time.Time
 
+		// CEK SETIAP TANGGAL DALAM PERIODE.
 		curr := input.Periode.TglMulai
 		for !curr.After(input.Periode.TglSelesai) {
+			// HARI MINGGU DAN TANGGAL MERAH BUKAN HARI KERJA.
 			isMinggu := curr.Weekday() == time.Sunday
 			isLibur := input.HariLibur[curr.Format("2006-01-02")]
 
 			if !isMinggu && !isLibur {
+				// MASUK HITUNGAN HARI KERJA (N).
 				semuaHariKerja = append(semuaHariKerja, curr)
 
+				// CEK SUDAH MULAI KERJA DAN BELUM BERHENTI.
 				mulaiKerja := p.TglMulai
 				berhentiKerja := p.TglBerhenti
 
 				isSetelahMulai := !curr.Before(mulaiKerja)
 				isSebelumBerhenti := berhentiKerja == nil || !curr.After(*berhentiKerja)
 
+				// HARI KERJA EFEKTIF: HARI YANG BENAR-BENAR DIJALANI.
 				if isSetelahMulai && isSebelumBerhenti {
 					hariKerjaEfektif = append(hariKerjaEfektif, curr)
 				}
 			}
+			// LANJUT KE BESOK.
 			curr = curr.AddDate(0, 0, 1)
 		}
 
+		// N = JUMLAH HARI KERJA DALAM PERIODE.
 		totalHariKerjaN := len(semuaHariKerja)
 		if totalHariKerjaN > 0 {
 			decN := decimal.NewFromInt(int64(totalHariKerjaN))
 
-			// Hitung gaji pokok: lakukan perkalian sebelum pembagian (Section 2 & 5.6)
-			// Kelompokkan hari kerja efektif berdasarkan nilai gaji bulanannya
+			// KELOMPOKKAN HARI EFEKTIF PER GAJI (JAGA-JAGA GAJI NAIK DI TENGAH PERIODE).
 			type gajiGroup struct {
 				gaji  decimal.Decimal
 				count int64
@@ -250,13 +272,13 @@ func HitungGajiPekerja(input HitungInput) HitungOutput {
 				}
 			}
 
+			// RUMUS PRORATA: (JUMLAH HARI x GAJI) / N. DIKALI DULU BARU DIBAGI.
 			for _, grp := range groups {
-				// (count * gaji) / N
 				gajiGrp := decimal.NewFromInt(grp.count).Mul(grp.gaji).Div(decN)
 				gajiPokok = gajiPokok.Add(gajiGrp)
 			}
 
-			// Buat rincian komponen gaji pokok bulanan
+			// CATAT 1 BARIS GAJI POKOK DI SLIP.
 			upahAkhir := AmbilUpahPadaTanggal(input.RiwayatUpah, input.Periode.TglSelesai)
 			tarifGaji := decimal.Zero
 			if upahAkhir != nil && upahAkhir.GajiBulanan != nil {
@@ -273,13 +295,14 @@ func HitungGajiPekerja(input HitungInput) HitungOutput {
 				Jumlah:     gajiPokok,
 			})
 
-			// Alpa pekerja bulanan: setiap hari kerja efektif yang tidak hadir tanpa status SAKIT, IZIN, atau CUTI
+			// POTONGAN ALPA: CEK SETIAP HARI KERJA EFEKTIF.
 			for _, tgl := range hariKerjaEfektif {
 				tglStr := tgl.Format("2006-01-02")
 				a, hasAbsen := absensiPerTanggal[tglStr]
 
 				isAlpa := false
 				var absID *int
+				// TIDAK ADA ABSENSI ATAU STATUS ALPA = DIPOTONG. SAKIT/IZIN/CUTI TIDAK.
 				if !hasAbsen {
 					isAlpa = true
 				} else if a.Status == domain.StatusAlpa {
@@ -289,6 +312,7 @@ func HitungGajiPekerja(input HitungInput) HitungOutput {
 					totalHariHadir++
 				}
 
+				// POTONG 1 HARI UPAH, CATAT DI SLIP (NILAI MINUS).
 				if isAlpa {
 					upah := AmbilUpahPadaTanggal(input.RiwayatUpah, tgl)
 					potAlpaHari := decimal.Zero
@@ -314,8 +338,9 @@ func HitungGajiPekerja(input HitungInput) HitungOutput {
 		}
 	}
 
-	// 2. HITUNG LEMBUR & TERLAMBAT DARI ABSENSI
+	// 2. LEMBUR DAN TERLAMBAT: DIHITUNG PER HARI.
 	for _, a := range input.Absensi {
+		// UPAH PER JAM DI TANGGAL ITU.
 		upah := AmbilUpahPadaTanggal(input.RiwayatUpah, a.Tanggal)
 		upahHarian := decimal.Zero
 		var gajiBulanan *decimal.Decimal
@@ -325,7 +350,7 @@ func HitungGajiPekerja(input HitungInput) HitungOutput {
 		}
 		upahPerJam := HitungUpahPerJam(p.Jenis, upahHarian, gajiBulanan, st.JamPerHari, st.JamPerBulan)
 
-		// Lembur: hanya jika status HADIR
+		// LEMBUR: HANYA KALAU HADIR. JAM PERTAMA 1,5x, BERIKUTNYA 2x.
 		if a.Status == domain.StatusHadir && a.MenitLembur > 0 {
 			jamDibayar := HitungJamLemburDibayar(a.MenitLembur, st.LemburPembulatanMnt)
 			if jamDibayar > 0 {
@@ -333,6 +358,7 @@ func HitungGajiPekerja(input HitungInput) HitungOutput {
 				totalLembur = totalLembur.Add(nilaiLembur)
 				totalJamLembur += jamDibayar
 
+				// CATAT 1 BARIS LEMBUR DI SLIP.
 				tglCopy := a.Tanggal
 				qtyJam := decimal.NewFromInt(int64(jamDibayar))
 				rincianList = append(rincianList, domain.RincianGaji{
@@ -347,11 +373,12 @@ func HitungGajiPekerja(input HitungInput) HitungOutput {
 			}
 		}
 
-		// Terlambat: jika menit_terlambat > toleransiTerlambatMnt (15 mnt)
+		// TERLAMBAT: LEBIH DARI 15 MENIT, POTONG 1 JAM UPAH.
 		if a.MenitTerlambat > st.ToleransiTerlambatMnt {
 			potTerlambat := st.PotonganTerlambatJam.Mul(upahPerJam)
 			totalPotTerlambat = totalPotTerlambat.Add(potTerlambat)
 
+			// CATAT 1 BARIS POTONGAN TELAT DI SLIP (NILAI MINUS).
 			tglCopy := a.Tanggal
 			qtyPot := st.PotonganTerlambatJam
 			negatifPot := potTerlambat.Neg()
@@ -367,7 +394,7 @@ func HitungGajiPekerja(input HitungInput) HitungOutput {
 		}
 	}
 
-	// 3. KOREKSI DARI PERIODE SEBELUMNYA (Section 5.10)
+	// 3. KOREKSI DARI PERIODE LALU.
 	for _, kor := range input.KoreksiList {
 		totalKoreksi = totalKoreksi.Add(kor.Selisih)
 
@@ -385,37 +412,41 @@ func HitungGajiPekerja(input HitungInput) HitungOutput {
 		})
 	}
 
-	// 4. KASBON (Section 5.7)
-	// Saldo kasbon total yang belum dipotong dari periode tertutup
+	// 4. KASBON.
+	// JUMLAHKAN SEMUA SISA UTANG KASBON.
 	saldoKasbonTotal := decimal.Zero
 	for _, k := range input.KasbonList {
 		saldoKasbonTotal = saldoKasbonTotal.Add(k.SisaJumlah)
 	}
 
-	// Basis batas kasbon 30%
+	// DASAR HITUNG BATAS 30%.
 	basisKasbon := decimal.Zero
+	// HARIAN (UPAH_HARIAN): DASARNYA UPAH 1 HARI.
 	if p.Jenis == domain.JenisHarian && st.KasbonBasisHarian == "UPAH_HARIAN" {
 		upahAkhir := AmbilUpahPadaTanggal(input.RiwayatUpah, input.Periode.TglSelesai)
 		if upahAkhir != nil {
 			basisKasbon = upahAkhir.UpahHarian
 		}
 	} else {
-		// Bulanan atau harian dengan basis GAJI_PERIODE
+		// BULANAN ATAU GAJI_PERIODE: DASARNYA GAJI PERIODE INI.
 		basisKasbon = gajiPokok.Add(totalLembur).Sub(totalPotTerlambat).Sub(totalPotAlpa)
+		// TIDAK BOLEH MINUS.
 		if basisKasbon.LessThan(decimal.Zero) {
 			basisKasbon = decimal.Zero
 		}
 	}
 
+	// BATAS POTONGAN = 30% x DASAR.
 	faktorBatasKasbon := st.KasbonMaksPersen.Div(decimal.NewFromInt(100))
 	batasKasbon := basisKasbon.Mul(faktorBatasKasbon)
 
+	// POTONGAN = YANG LEBIH KECIL: SISA UTANG ATAU BATAS 30%.
 	potonganKasbon := decimal.Min(saldoKasbonTotal, batasKasbon)
 	if potonganKasbon.LessThan(decimal.Zero) {
 		potonganKasbon = decimal.Zero
 	}
 
-	// Alokasikan potongan kasbon secara FIFO (dari yang tertua)
+	// URUTKAN KASBON DARI YANG PALING LAMA (FIFO).
 	sort.SliceStable(input.KasbonList, func(i, j int) bool {
 		if input.KasbonList[i].Tanggal.Equal(input.KasbonList[j].Tanggal) {
 			return input.KasbonList[i].ID < input.KasbonList[j].ID
@@ -423,6 +454,7 @@ func HitungGajiPekerja(input HitungInput) HitungOutput {
 		return input.KasbonList[i].Tanggal.Before(input.KasbonList[j].Tanggal)
 	})
 
+	// BAGI POTONGAN KE TIAP KASBON, YANG LAMA DILUNASI DULU.
 	sisaAlokasiPotongan := potonganKasbon
 	var potKasbonOutputs []PotonganKasbonOutput
 
@@ -440,6 +472,7 @@ func HitungGajiPekerja(input HitungInput) HitungOutput {
 		}
 	}
 
+	// CATAT 1 BARIS POTONGAN KASBON DI SLIP (NILAI MINUS).
 	if potonganKasbon.GreaterThan(decimal.Zero) {
 		tglSelesai := input.Periode.TglSelesai
 		qtySatu := decimal.NewFromInt(1)
@@ -454,12 +487,13 @@ func HitungGajiPekerja(input HitungInput) HitungOutput {
 		})
 	}
 
+	// SISA UTANG SETELAH DIPOTONG.
 	sisaSaldoAkhir := saldoKasbonTotal.Sub(potonganKasbon)
 
-	// 5. TOTAL AKHIR (Section 5.8):
-	// total = gaji_pokok + lembur − pot_terlambat − pot_alpa − pot_kasbon + koreksi
+	// 5. TOTAL = POKOK + LEMBUR - TELAT - ALPA - KASBON + KOREKSI.
 	totalGaji := gajiPokok.Add(totalLembur).Sub(totalPotTerlambat).Sub(totalPotAlpa).Sub(potonganKasbon).Add(totalKoreksi)
 
+	// HASIL: RINGKASAN GAJI.
 	hasil := domain.HasilGaji{
 		PeriodeID:    input.Periode.ID,
 		PekerjaID:    p.ID,
@@ -477,6 +511,7 @@ func HitungGajiPekerja(input HitungInput) HitungOutput {
 		Total:        totalGaji,
 	}
 
+	// KIRIM SEMUA HASIL.
 	return HitungOutput{
 		HasilGaji:       hasil,
 		Rincian:         rincianList,

@@ -5,11 +5,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/shopspring/decimal"
 	"project_absensi_slip_gaji/internal/domain"
+
+	"github.com/shopspring/decimal"
 )
 
-// Kasus 1: Upah per jam: harian 100.000 -> 12.500
+// KASUS 01: UPAH PER JAM HARIAN.
 func TestCase1_UpahPerJamHarian(t *testing.T) {
 	upahHarian := decimal.NewFromInt(100000)
 	got := HitungUpahPerJam(domain.JenisHarian, upahHarian, nil, decimal.NewFromInt(8), decimal.NewFromInt(173))
@@ -19,7 +20,7 @@ func TestCase1_UpahPerJamHarian(t *testing.T) {
 	}
 }
 
-// Kasus 2: Upah per jam: bulanan 3.460.000 -> 20.000
+// KASUS 02: UPAH PER JAM BULANAN.
 func TestCase2_UpahPerJamBulanan(t *testing.T) {
 	gajiBulanan := decimal.NewFromInt(3460000)
 	got := HitungUpahPerJam(domain.JenisBulanan, decimal.Zero, &gajiBulanan, decimal.NewFromInt(8), decimal.NewFromInt(173))
@@ -29,7 +30,7 @@ func TestCase2_UpahPerJamBulanan(t *testing.T) {
 	}
 }
 
-// Kasus 3: Menit lembur → jam dibayar: 0, 45, 49, 50, 59, 60, 100, 110, 119, 170 -> 0, 0, 0, 1, 1, 1, 1, 2, 2, 3
+// KASUS 03: PEMBULATAN LEMBUR.
 func TestCase3_MenitLemburKeJamDibayar(t *testing.T) {
 	tests := []struct {
 		menit    int
@@ -55,7 +56,7 @@ func TestCase3_MenitLemburKeJamDibayar(t *testing.T) {
 	}
 }
 
-// Kasus 4: Nilai lembur (upah/jam 12.500): 1 jam, 2 jam, 3 jam -> 18.750, 43.750, 68.750
+// KASUS 04: NILAI LEMBUR.
 func TestCase4_NilaiLembur(t *testing.T) {
 	upahPerJam := decimal.NewFromInt(12500)
 	faktor1 := decimal.RequireFromString("1.5")
@@ -78,14 +79,13 @@ func TestCase4_NilaiLembur(t *testing.T) {
 	}
 }
 
-// Kasus 5: Shift pagi 07.00: masuk 07.15.59 dan 07.16.00 -> tidak terlambat; terlambat (potong 1 jam)
+// KASUS 05: BATAS TERLAMBAT.
 func TestCase5_ShiftPagiTerlambat(t *testing.T) {
 	shiftPagi := domain.Shift{
 		ID:         1,
 		JamMulai:   "07:00:00",
 		JamSelesai: "15:00:00",
 	}
-	// 07.15.59 -> 15 menit terlambat (<= 15 menit toleransi: TIDAK terlambat)
 	t1559 := time.Date(2026, 10, 26, 7, 15, 59, 0, time.UTC)
 	diffSec1 := int(t1559.Sub(time.Date(2026, 10, 26, 7, 0, 0, 0, time.UTC)).Seconds())
 	mnt1 := diffSec1 / 60
@@ -94,7 +94,6 @@ func TestCase5_ShiftPagiTerlambat(t *testing.T) {
 		t.Errorf("Kasus 5 Gagal: 07.15.59 seharusnya belum terlambat")
 	}
 
-	// 07.16.00 -> 16 menit terlambat (> 15 menit toleransi: TERLAMBAT)
 	t1600 := time.Date(2026, 10, 26, 7, 16, 0, 0, time.UTC)
 	diffSec2 := int(t1600.Sub(time.Date(2026, 10, 26, 7, 0, 0, 0, time.UTC)).Seconds())
 	mnt2 := diffSec2 / 60
@@ -105,7 +104,7 @@ func TestCase5_ShiftPagiTerlambat(t *testing.T) {
 	_ = shiftPagi
 }
 
-// Kasus 6: Shift siang, keluar 00.10 hari berikutnya -> menit lembur 70, jam dibayar 1, tercatat di tanggal shift
+// KASUS 06: LEMBUR LEWAT TENGAH MALAM.
 func TestCase6_ShiftSiangLewatTengahMalam(t *testing.T) {
 	shiftSiang := domain.Shift{
 		ID:         2,
@@ -114,7 +113,7 @@ func TestCase6_ShiftSiangLewatTengahMalam(t *testing.T) {
 		JamSelesai: "23:00:00",
 	}
 	tglShift := time.Date(2026, 10, 26, 0, 0, 0, 0, time.UTC)
-	jamKeluar := time.Date(2026, 10, 27, 0, 10, 0, 0, time.UTC) // 00.10 esok hari
+	jamKeluar := time.Date(2026, 10, 27, 0, 10, 0, 0, time.UTC)
 
 	shiftEnd := time.Date(2026, 10, 26, 23, 0, 0, 0, time.UTC)
 	menitLembur := int(jamKeluar.Sub(shiftEnd).Seconds()) / 60
@@ -130,7 +129,7 @@ func TestCase6_ShiftSiangLewatTengahMalam(t *testing.T) {
 	_ = tglShift
 }
 
-// Kasus 7: Harian, upah 100.000 Senin–Selasa lalu 110.000 mulai Rabu, hadir 6 hari -> 2×100.000 + 4×110.000 = 640.000
+// KASUS 07: KENAIKAN UPAH.
 func TestCase7_HarianKenaikanUpah(t *testing.T) {
 	worker := domain.Pekerja{
 		ID:       1,
@@ -149,7 +148,7 @@ func TestCase7_HarianKenaikanUpah(t *testing.T) {
 		},
 		{
 			PekerjaID:    1,
-			BerlakuMulai: time.Date(2026, 10, 28, 0, 0, 0, 0, time.UTC), // Rabu 28 Okt
+			BerlakuMulai: time.Date(2026, 10, 28, 0, 0, 0, 0, time.UTC),
 			UpahHarian:   decimal.NewFromInt(110000),
 		},
 	}
@@ -157,11 +156,10 @@ func TestCase7_HarianKenaikanUpah(t *testing.T) {
 	periode := domain.Periode{
 		ID:         1,
 		Jenis:      "MINGGUAN",
-		TglMulai:   time.Date(2026, 10, 26, 0, 0, 0, 0, time.UTC), // Senin
-		TglSelesai: time.Date(2026, 10, 31, 0, 0, 0, 0, time.UTC), // Sabtu
+		TglMulai:   time.Date(2026, 10, 26, 0, 0, 0, 0, time.UTC),
+		TglSelesai: time.Date(2026, 10, 31, 0, 0, 0, 0, time.UTC),
 	}
 
-	// Hadir 6 hari (Senin s/d Sabtu)
 	var absensi []domain.Absensi
 	for d := 0; d < 6; d++ {
 		tgl := periode.TglMulai.AddDate(0, 0, d)
@@ -189,17 +187,15 @@ func TestCase7_HarianKenaikanUpah(t *testing.T) {
 	}
 }
 
-// Kasus 8: Bulanan gaji 3.460.000, periode 26 hari kerja, efektif 13 hari -> 1.730.000
+// KASUS 08: PRORATA BULANAN.
 func TestCase8_BulananProporsional(t *testing.T) {
-	// Periode 16 Okt s/d 15 Nov (26 hari kerja).
-	// Pekerja mulai bekerja 31 Okt sehingga tepat 13 hari kerja efektif (1 hari di Okt + 12 hari di Nov).
 	mulaiKerja := time.Date(2026, 10, 31, 0, 0, 0, 0, time.UTC)
 	worker := domain.Pekerja{
 		ID:       9,
 		Kode:     "B001",
 		Nama:     "Ratna",
 		Jenis:    domain.JenisBulanan,
-		TglMulai: mulaiKerja, // Masuk di pertengahan periode
+		TglMulai: mulaiKerja,
 		Aktif:    true,
 	}
 
@@ -213,7 +209,6 @@ func TestCase8_BulananProporsional(t *testing.T) {
 		},
 	}
 
-	// Periode 16 Okt s/d 15 Nov (26 hari kerja). Pekerja mulai 1 Nov sehingga tepat 13 hari kerja efektif.
 	periode := domain.Periode{
 		ID:         3,
 		Jenis:      "BULANAN",
@@ -221,7 +216,6 @@ func TestCase8_BulananProporsional(t *testing.T) {
 		TglSelesai: time.Date(2026, 11, 15, 0, 0, 0, 0, time.UTC),
 	}
 
-	// Semua hari kerja efektif hadir penuh
 	var absensi []domain.Absensi
 	curr := mulaiKerja
 	for !curr.After(periode.TglSelesai) {
@@ -251,7 +245,7 @@ func TestCase8_BulananProporsional(t *testing.T) {
 	}
 }
 
-// Kasus 9: Bulanan hadir penuh, tanpa kenaikan -> tepat 3.460.000
+// KASUS 09: BULANAN HADIR PENUH.
 func TestCase9_BulananHadirPenuh(t *testing.T) {
 	worker := domain.Pekerja{
 		ID:       9,
@@ -307,7 +301,7 @@ func TestCase9_BulananHadirPenuh(t *testing.T) {
 	}
 }
 
-// Kasus 10: Bulanan upah harian 140.000, 2 hari alpa dan 1 hari sakit -> potongan 280.000
+// KASUS 10: POTONGAN ALPA.
 func TestCase10_BulananPotonganAlpa(t *testing.T) {
 	worker := domain.Pekerja{
 		ID:       9,
@@ -335,7 +329,6 @@ func TestCase10_BulananPotonganAlpa(t *testing.T) {
 		TglSelesai: time.Date(2026, 11, 15, 0, 0, 0, 0, time.UTC),
 	}
 
-	// 2 hari ALPA, 1 hari SAKIT, sisanya HADIR
 	var absensi []domain.Absensi
 	workingDayCount := 0
 	curr := periode.TglMulai
@@ -344,9 +337,9 @@ func TestCase10_BulananPotonganAlpa(t *testing.T) {
 			workingDayCount++
 			status := domain.StatusHadir
 			if workingDayCount == 1 || workingDayCount == 2 {
-				status = domain.StatusAlpa // 2 hari alpa
+				status = domain.StatusAlpa
 			} else if workingDayCount == 3 {
-				status = domain.StatusSakit // 1 hari sakit (tidak dipotong)
+				status = domain.StatusSakit
 			}
 			absensi = append(absensi, domain.Absensi{
 				PekerjaID: 9,
@@ -367,13 +360,13 @@ func TestCase10_BulananPotonganAlpa(t *testing.T) {
 	}
 
 	out := HitungGajiPekerja(input)
-	expectedPotAlpa := decimal.NewFromInt(280000) // 2 * 140.000
+	expectedPotAlpa := decimal.NewFromInt(280000)
 	if !out.HasilGaji.PotAlpa.Equal(expectedPotAlpa) {
 		t.Fatalf("Kasus 10 Gagal: potongan alpa ingin %s, dapat: %s", expectedPotAlpa, out.HasilGaji.PotAlpa)
 	}
 }
 
-// Kasus 11: Kasbon harian (basis UPAH_HARIAN), upah 100.000, saldo 500.000 -> potong 30.000, sisa 470.000
+// KASUS 11: BATAS KASBON HARIAN.
 func TestCase11_KasbonHarianBatas(t *testing.T) {
 	worker := domain.Pekerja{
 		ID:       1,
@@ -427,7 +420,7 @@ func TestCase11_KasbonHarianBatas(t *testing.T) {
 	}
 }
 
-// Kasus 12: Kasbon harian, saldo 20.000 -> potong 20.000, sisa 0
+// KASUS 12: KASBON LUNAS.
 func TestCase12_KasbonHarianSaldoKecil(t *testing.T) {
 	worker := domain.Pekerja{
 		ID:       1,
@@ -481,7 +474,7 @@ func TestCase12_KasbonHarianSaldoKecil(t *testing.T) {
 	}
 }
 
-// Kasus 13: Kasbon bulanan, basis (setelah lembur dan terlambat) 3.000.000, saldo 1.000.000 -> potong 900.000, sisa 100.000
+// KASUS 13: KASBON BULANAN.
 func TestCase13_KasbonBulanan(t *testing.T) {
 	worker := domain.Pekerja{
 		ID:       9,
@@ -492,7 +485,6 @@ func TestCase13_KasbonBulanan(t *testing.T) {
 		Aktif:    true,
 	}
 
-	// Gaji bulanan yang menghasilkan basis 3.000.000
 	gaji := decimal.NewFromInt(3000000)
 	riwayat := []domain.RiwayatUpah{
 		{
@@ -510,7 +502,6 @@ func TestCase13_KasbonBulanan(t *testing.T) {
 		TglSelesai: time.Date(2026, 11, 15, 0, 0, 0, 0, time.UTC),
 	}
 
-	// Hadir penuh sehingga gaji pokok = 3.000.000, tanpa lembur/terlambat/alpa
 	var absensi []domain.Absensi
 	curr := periode.TglMulai
 	for !curr.After(periode.TglSelesai) {
@@ -542,8 +533,8 @@ func TestCase13_KasbonBulanan(t *testing.T) {
 	}
 
 	out := HitungGajiPekerja(input)
-	expectedPotong := decimal.NewFromInt(900000) // 30% * 3.000.000
-	expectedSisa := decimal.NewFromInt(100000)   // 1.000.000 - 900.000
+	expectedPotong := decimal.NewFromInt(900000)
+	expectedSisa := decimal.NewFromInt(100000)
 
 	if !out.HasilGaji.PotKasbon.Equal(expectedPotong) {
 		t.Fatalf("Kasus 13 Gagal: potongan kasbon ingin %s, dapat: %s", expectedPotong, out.HasilGaji.PotKasbon)
@@ -553,8 +544,7 @@ func TestCase13_KasbonBulanan(t *testing.T) {
 	}
 }
 
-// Kasus 14: Harian 6 hari × 100.000, lembur 1 j 50 m, terlambat sekali, kasbon batas 30.000
-// 600.000 + 43.750 − 12.500 − 30.000 = 601.250
+// KASUS 14: GABUNGAN SEMUA.
 func TestCase14_HarianKomprehensif(t *testing.T) {
 	worker := domain.Pekerja{
 		ID:       1,
@@ -580,10 +570,6 @@ func TestCase14_HarianKomprehensif(t *testing.T) {
 		TglSelesai: time.Date(2026, 10, 31, 0, 0, 0, 0, time.UTC),
 	}
 
-	// 6 hari hadir:
-	// Hari ke-1 (Senin): lembur 1 j 50 m (110 menit)
-	// Hari ke-2 (Selasa): terlambat sekali (misal 20 menit)
-	// Hari ke 3-6: hadir normal
 	var absensi []domain.Absensi
 	for d := 0; d < 6; d++ {
 		tgl := periode.TglMulai.AddDate(0, 0, d)
@@ -594,10 +580,10 @@ func TestCase14_HarianKomprehensif(t *testing.T) {
 			Status:    domain.StatusHadir,
 		}
 		if d == 0 {
-			a.MenitLembur = 110 // 1 jam 50 menit -> dibayar 2 jam
+			a.MenitLembur = 110
 		}
 		if d == 1 {
-			a.MenitTerlambat = 20 // > 15 mnt -> potong 1 jam
+			a.MenitTerlambat = 20
 		}
 		absensi = append(absensi, a)
 	}
@@ -606,7 +592,7 @@ func TestCase14_HarianKomprehensif(t *testing.T) {
 		{
 			ID:         1,
 			Tanggal:    time.Date(2026, 10, 20, 0, 0, 0, 0, time.UTC),
-			SisaJumlah: decimal.NewFromInt(100000), // saldo kasbon 100.000, batas 30.000
+			SisaJumlah: decimal.NewFromInt(100000),
 		},
 	}
 
@@ -622,29 +608,23 @@ func TestCase14_HarianKomprehensif(t *testing.T) {
 
 	out := HitungGajiPekerja(input)
 
-	// Gaji Pokok: 6 * 100.000 = 600.000
 	if !out.HasilGaji.GajiPokok.Equal(decimal.NewFromInt(600000)) {
 		t.Fatalf("Gaji pokok ingin 600.000, dapat: %s", out.HasilGaji.GajiPokok)
 	}
-	// Lembur: 2 jam dibayar @12.500 = 18.750 + 25.000 = 43.750
 	if !out.HasilGaji.Lembur.Equal(decimal.NewFromInt(43750)) {
 		t.Fatalf("Lembur ingin 43.750, dapat: %s", out.HasilGaji.Lembur)
 	}
-	// Terlambat: 1 * 12.500 = 12.500
 	if !out.HasilGaji.PotTerlambat.Equal(decimal.NewFromInt(12500)) {
 		t.Fatalf("Potongan terlambat ingin 12.500, dapat: %s", out.HasilGaji.PotTerlambat)
 	}
-	// Kasbon: 30.000
 	if !out.HasilGaji.PotKasbon.Equal(decimal.NewFromInt(30000)) {
 		t.Fatalf("Potongan kasbon ingin 30.000, dapat: %s", out.HasilGaji.PotKasbon)
 	}
-	// Total: 600.000 + 43.750 - 12.500 - 30.000 = 601.250
 	expectedTotal := decimal.NewFromInt(601250)
 	if !out.HasilGaji.Total.Equal(expectedTotal) {
 		t.Fatalf("Kasus 14 Gagal: Total gaji ingin %s, dapat: %s", expectedTotal, out.HasilGaji.Total)
 	}
 
-	// Pastikan SUM(rincian.jumlah) == total
 	sumRincian := decimal.Zero
 	for _, r := range out.Rincian {
 		sumRincian = sumRincian.Add(r.Jumlah)
@@ -654,15 +634,13 @@ func TestCase14_HarianKomprehensif(t *testing.T) {
 	}
 }
 
-// Kasus 15: Minggu dan tanggal merah -> bukan hari kerja; absensi ditolak
+// KASUS 15: HARI KERJA.
 func TestCase15_BukanHariKerja(t *testing.T) {
-	// Hari Minggu
 	tglMinggu := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
 	if tglMinggu.Weekday() != time.Sunday {
 		t.Fatalf("Harus hari Minggu")
 	}
 
-	// Tanggal Merah
 	hariLibur := map[string]bool{
 		"2026-12-25": true,
 	}
@@ -672,7 +650,7 @@ func TestCase15_BukanHariKerja(t *testing.T) {
 	}
 }
 
-// Kasus 16: Hitung ulang periode yang sama dua kali -> hasil identik (idempoten)
+// KASUS 16: HITUNG ULANG.
 func TestCase16_IdempotensiHitung(t *testing.T) {
 	worker := domain.Pekerja{
 		ID:       1,

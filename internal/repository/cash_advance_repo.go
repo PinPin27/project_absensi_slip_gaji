@@ -6,19 +6,23 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/shopspring/decimal"
 	"project_absensi_slip_gaji/internal/domain"
 	"project_absensi_slip_gaji/internal/payroll"
+
+	"github.com/shopspring/decimal"
 )
 
+// REPO KASBON: URUSAN DATABASE KASBON.
 type CashAdvanceRepository struct {
 	db *sql.DB
 }
 
+// MEMBUAT REPO KASBON.
 func NewCashAdvanceRepository(db *sql.DB) *CashAdvanceRepository {
 	return &CashAdvanceRepository{db: db}
 }
 
+// SIMPAN KASBON BARU KE DATABASE.
 func (r *CashAdvanceRepository) Create(ctx context.Context, k *domain.Kasbon) error {
 	query := `INSERT INTO kasbon (pekerja_id, tanggal, jumlah, keterangan) VALUES (?, ?, ?, ?)`
 	res, err := r.db.ExecContext(ctx, query, k.PekerjaID, k.Tanggal.Format("2006-01-02"), k.Jumlah.String(), k.Keterangan)
@@ -32,8 +36,8 @@ func (r *CashAdvanceRepository) Create(ctx context.Context, k *domain.Kasbon) er
 	return nil
 }
 
-// GetAllWorkersSummary mengambil daftar saldo kasbon untuk seluruh pekerja
-// Saldo = total kasbon (tanggal <= sekarang) - total potongan dari periode CLOSED
+// AMBIL SEMUA KASBON DAN SISA SALDONYA.
+// SISA SALDO: PINJAMAN DIKURANGI POTONGAN DARI PERIODE CLOSED.
 func (r *CashAdvanceRepository) GetAllWorkersSummary(ctx context.Context) ([]domain.Kasbon, error) {
 	query := `
 		SELECT 
@@ -74,7 +78,7 @@ func (r *CashAdvanceRepository) GetAllWorkersSummary(ctx context.Context) ([]dom
 	return result, nil
 }
 
-// GetWorkerHistory mengambil riwayat kasbon pekerja tertentu
+// AMBIL RIWAYAT KASBON 1 PEKERJA.
 func (r *CashAdvanceRepository) GetWorkerHistory(ctx context.Context, workerID int) ([]domain.Kasbon, error) {
 	query := `
 		SELECT 
@@ -116,8 +120,8 @@ func (r *CashAdvanceRepository) GetWorkerHistory(ctx context.Context, workerID i
 	return result, nil
 }
 
-// GetUnpaidKasbonForPeriod mengambil kasbon aktif (sisa saldo > 0) per tanggal selesai periode (Section 5.7):
-// Saldo = kasbon (tanggal <= tgl_selesai) - potongan dari periode CLOSED
+// AMBIL KASBON BELUM LUNAS: DIKIRIM KE MESIN HITUNG.
+// HANYA KASBON SAMPAI TANGGAL AKHIR PERIODE.
 func (r *CashAdvanceRepository) GetUnpaidKasbonForPeriod(ctx context.Context, workerID int, tglSelesai time.Time) ([]payroll.KasbonItem, error) {
 	query := `
 		SELECT 

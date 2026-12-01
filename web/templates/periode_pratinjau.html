@@ -1,0 +1,168 @@
+{{template "layout" .}}
+{{define "content"}}
+{{with .Preview}}
+<div class="page-header">
+    <div class="page-header-left">
+        <h1 class="page-title">Pratinjau Hasil Penggajian</h1>
+        <p class="page-subtitle">
+            Periode #{{.Periode.ID}} &bull; {{.Periode.Jenis}} &bull;
+            {{formatDate .Periode.TglMulai}} s/d {{formatDate .Periode.TglSelesai}} &bull;
+            <span class="badge badge-periode-{{.Periode.Status}}">
+                {{.Periode.Status}}
+            </span>
+        </p>
+    </div>
+    <div class="page-header-right" style="display: flex; gap: 8px; align-items: center;">
+        <a href="/periode" class="btn btn-outline">← Kembali</a>
+        {{if isAdmin $.CurrentRole}}
+            {{if eq .Periode.Status "OPEN"}}
+            <form method="POST" action="/periode/hitung" style="display:inline;">
+                <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+                <input type="hidden" name="periode_id" value="{{.Periode.ID}}">
+                <button type="submit" class="btn btn-primary"
+                    onclick="return confirm('Jalankan perhitungan gaji sekarang?')">
+                    Hitung Sekarang
+                </button>
+            </form>
+            {{else if eq .Periode.Status "CALCULATED"}}
+            <form method="POST" action="/periode/hitung" style="display:inline;">
+                <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+                <input type="hidden" name="periode_id" value="{{.Periode.ID}}">
+                <button type="submit" class="btn btn-outline"
+                    onclick="return confirm('Hitung ulang gaji periode ini? Data hasil lama akan diperbarui.')">
+                    Hitung Ulang
+                </button>
+            </form>
+            {{if not .Periode.DiajukanPada}}
+            <form method="POST" action="/periode/ajukan" style="display:inline;">
+                <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+                <input type="hidden" name="periode_id" value="{{.Periode.ID}}">
+                <button type="submit" class="btn btn-primary"
+                    onclick="return confirm('Ajukan penutupan periode ini ke Pemilik untuk disetujui?')">
+                    Ajukan Tutup
+                </button>
+            </form>
+            {{end}}
+            {{end}}
+        {{else if isPemilik $.CurrentRole}}
+            {{if and (eq .Periode.Status "CALCULATED") .Periode.DiajukanPada}}
+            <a href="/periode/konfirmasi-tutup?id={{.Periode.ID}}" class="btn btn-primary">
+                Setujui dan Tutup
+            </a>
+            {{end}}
+        {{end}}
+    </div>
+</div>
+
+{{if eq .Periode.Status "CLOSED"}}
+<div class="alert alert-success" style="margin-bottom: 1.5rem;">
+    ✓ Periode ini sudah <strong>DITUTUP</strong> oleh <strong>{{if .Periode.DitutupOlehNama}}{{.Periode.DitutupOlehNama}}{{else}}Pemilik{{end}}</strong>
+    {{if .Periode.DitutupPada}}pada {{dateTimeID (derefTime .Periode.DitutupPada)}}{{end}}. Seluruh data terkunci.
+</div>
+{{else if and (eq .Periode.Status "CALCULATED") .Periode.DiajukanPada}}
+<div class="alert alert-warning" style="margin-bottom: 1.5rem;">
+    ℹ Periode ini telah <strong>diajukan untuk penutupan</strong> oleh <strong>{{if .Periode.DiajukanOlehNama}}{{.Periode.DiajukanOlehNama}}{{else}}Admin{{end}}</strong>
+    pada {{dateTimeID (derefTime .Periode.DiajukanPada)}}. Menunggu persetujuan penutupan oleh Pemilik.
+</div>
+{{end}}
+
+<!-- Anomali -->
+{{if .Anomalies}}
+<div class="alert alert-warning">
+    <strong>⚠ Peringatan Anomali ({{len .Anomalies}}):</strong>
+    <ul style="margin: .5rem 0 0 1.2rem;">
+        {{range .Anomalies}}<li>{{.}}</li>{{end}}
+    </ul>
+</div>
+{{end}}
+
+<!-- Ringkasan -->
+<div class="stats-grid" style="margin-bottom: 1.5rem;">
+    <div class="stat-card">
+        <div class="stat-label">Total Pekerja</div>
+        <div class="stat-value">{{.TotalPekerja}}</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Total Gaji Pokok</div>
+        <div class="stat-value">{{rupiah .TotalGajiPokok}}</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Total Lembur</div>
+        <div class="stat-value text-success">{{rupiah .TotalLembur}}</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Tot. Pot. Terlambat</div>
+        <div class="stat-value text-danger">{{rupiah .TotalPotTerlambat}}</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Tot. Pot. Alpa</div>
+        <div class="stat-value text-danger">{{rupiah .TotalPotAlpa}}</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Tot. Pot. Kasbon</div>
+        <div class="stat-value text-danger">{{rupiah .TotalPotKasbon}}</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Total Koreksi</div>
+        <div class="stat-value">{{rupiah .TotalKoreksi}}</div>
+    </div>
+    <div class="stat-card stat-card-accent">
+        <div class="stat-label">Total Bersih Dibayar</div>
+        <div class="stat-value">{{rupiah .TotalBersih}}</div>
+    </div>
+</div>
+
+<!-- Tabel Detail Per Pekerja -->
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title">Rincian Per Pekerja</h3>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-sm">
+                <thead>
+                    <tr>
+                        <th>Kode</th>
+                        <th>Nama</th>
+                        <th>Jenis</th>
+                        <th class="text-right">Hadir</th>
+                        <th class="text-right">Lembur</th>
+                        <th class="text-right">Gaji Pokok</th>
+                        <th class="text-right">Lembur</th>
+                        <th class="text-right">Pot. Tlbt</th>
+                        <th class="text-right">Pot. Alpa</th>
+                        <th class="text-right">Pot. Kasbon</th>
+                        <th class="text-right">Koreksi</th>
+                        <th class="text-right"><strong>Total Bersih</strong></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {{range .Results}}
+                    <tr>
+                        <td><span class="badge badge-secondary">{{.PekerjaKode}}</span></td>
+                        <td>{{.PekerjaNama}}</td>
+                        <td>{{.PekerjaJenis}}</td>
+                        <td class="text-right">{{.HariHadir}}</td>
+                        <td class="text-right">{{.JamLembur}} jam</td>
+                        <td class="text-right">{{rupiah .GajiPokok}}</td>
+                        <td class="text-right text-success">{{rupiah .Lembur}}</td>
+                        <td class="text-right text-danger">{{rupiah .PotTerlambat}}</td>
+                        <td class="text-right text-danger">{{rupiah .PotAlpa}}</td>
+                        <td class="text-right text-danger">{{rupiah .PotKasbon}}</td>
+                        <td class="text-right">{{rupiah .Koreksi}}</td>
+                        <td class="text-right"><strong>{{rupiah .Total}}</strong></td>
+                    </tr>
+                    {{else}}
+                    <tr>
+                        <td colspan="12" class="text-center text-muted" style="padding: 2rem;">
+                            Belum ada hasil hitung. Klik "Hitung Sekarang" untuk memproses.
+                        </td>
+                    </tr>
+                    {{end}}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{{end}}
+{{end}}

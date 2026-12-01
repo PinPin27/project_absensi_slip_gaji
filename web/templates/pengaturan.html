@@ -1,0 +1,174 @@
+{{define "content"}}
+<div style="margin-bottom: 20px;">
+    <h1 style="font-size: 20px; font-weight: 700; color: var(--coklat-900);">Pengaturan Sistem</h1>
+    <p style="font-size: 13px; color: var(--teks-redup);">Konfigurasi parameter aturan penggajian, jam operasional shift, dan kalender hari libur nasional</p>
+</div>
+
+<!-- Tab Navigasi -->
+<div style="display: flex; gap: 8px; margin-bottom: 20px; border-bottom: 1px solid var(--coklat-300); padding-bottom: 8px;">
+    <a href="/pengaturan?tab=parameter" class="btn {{if eq .ActiveTab "parameter"}}btn-primary{{else}}btn-outline{{end}}">Parameter Aturan Penggajian</a>
+    <a href="/pengaturan?tab=shift" class="btn {{if eq .ActiveTab "shift"}}btn-primary{{else}}btn-outline{{end}}">Jam Operasional Shift</a>
+    <a href="/pengaturan?tab=libur" class="btn {{if eq .ActiveTab "libur"}}btn-primary{{else}}btn-outline{{end}}">Kalender Hari Libur Nasional</a>
+</div>
+
+{{if eq .ActiveTab "parameter"}}
+<!-- TAB 1: PARAMETER ATURAN -->
+<div class="card" style="max-width: 800px;">
+    <div class="card-header">
+        <h2 class="card-title">Parameter Aturan Penggajian</h2>
+    </div>
+    <div class="card-body">
+        <p style="font-size: 12px; color: var(--teks-redup); margin-bottom: 20px;">
+            Parameter ini mengontrol perhitungan toleransi keterlambatan, pengali lembur, pembagi jam kerja, dan batas potongan kasbon.
+        </p>
+
+        <form method="POST" action="/pengaturan/parameter">
+            <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+
+            {{range .Settings}}
+            <div class="form-group" style="padding-bottom: 14px; border-bottom: 1px solid var(--coklat-100);">
+                <label class="form-label" for="setting_{{.Kunci}}">
+                    <code>{{.Kunci}}</code>
+                    <span style="font-weight: normal; color: var(--teks-redup); margin-left: 8px;">&mdash; {{.Keterangan}}</span>
+                </label>
+                {{if eq .Kunci "kasbon_basis_harian"}}
+                <select id="setting_{{.Kunci}}" name="{{.Kunci}}" class="form-control" style="max-width: 300px;">
+                    <option value="UPAH_HARIAN" {{if eq .Nilai "UPAH_HARIAN"}}selected{{end}}>UPAH_HARIAN (Batas 30% dari Upah Harian)</option>
+                    <option value="GAJI_PERIODE" {{if eq .Nilai "GAJI_PERIODE"}}selected{{end}}>GAJI_PERIODE (Batas 30% dari Total Gaji Periode)</option>
+                </select>
+                {{else}}
+                <input type="text" id="setting_{{.Kunci}}" name="{{.Kunci}}" class="form-control" style="max-width: 300px;" value="{{.Nilai}}" required>
+                {{end}}
+            </div>
+            {{end}}
+
+            <div style="margin-top: 20px;">
+                <button type="submit" class="btn btn-primary">Simpan Semua Parameter</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+{{else if eq .ActiveTab "shift"}}
+<!-- TAB 2: SHIFT -->
+<div class="card" style="max-width: 750px;">
+    <div class="card-header">
+        <h2 class="card-title">Daftar Jam Operasional Shift</h2>
+    </div>
+    <div class="card-body" style="padding: 0;">
+        <div class="table-responsive">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>Nama Shift</th>
+                        <th>Jam Mulai</th>
+                        <th>Jam Selesai</th>
+                        <th>Keterangan</th>
+                        <th>Aksi</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {{range .Shifts}}
+                    <tr>
+                        <form method="POST" action="/pengaturan/shift/ubah">
+                            <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+                            <input type="hidden" name="id" value="{{.ID}}">
+                            <td><strong>{{.Nama}}</strong></td>
+                            <td>
+                                <input type="time" name="jam_mulai" class="form-control" value="{{.JamMulai}}" required style="width: 120px;">
+                            </td>
+                            <td>
+                                <input type="time" name="jam_selesai" class="form-control" value="{{.JamSelesai}}" required style="width: 120px;">
+                            </td>
+                            <td style="font-size: 12px; color: var(--teks-redup);">
+                                {{if eq .Nama "Siang"}}Keluar lewat tengah malam dihitung pada tanggal shift{{else}}Shift standar pagi{{end}}
+                            </td>
+                            <td>
+                                <button type="submit" class="btn btn-sm btn-outline">Simpan</button>
+                            </td>
+                        </form>
+                    </tr>
+                    {{end}}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+{{else if eq .ActiveTab "libur"}}
+<!-- TAB 3: HARI LIBUR -->
+<div style="display: flex; gap: 24px; align-items: flex-start; flex-wrap: wrap;">
+    <div class="card" style="flex: 1; min-width: 340px;">
+        <div class="card-header">
+            <h2 class="card-title">Daftar Hari Libur Nasional (Tanggal Merah)</h2>
+        </div>
+        <div class="card-body" style="padding: 0;">
+            <div class="table-responsive">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>Tanggal</th>
+                            <th>Keterangan Hari Libur</th>
+                            <th class="col-center">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {{if .Holidays}}
+                            {{range .Holidays}}
+                            <tr>
+                                <td style="white-space: nowrap;"><strong>{{tanggalID .Tanggal}}</strong></td>
+                                <td>{{.Keterangan}}</td>
+                                <td class="col-center">
+                                    <form method="POST" action="/pengaturan/libur/hapus" style="display: inline;" onsubmit="return confirm('Hapus hari libur ini?');">
+                                        <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+                                        <input type="hidden" name="id" value="{{.ID}}">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger">Hapus</button>
+                                    </form>
+                                </td>
+                            </tr>
+                            {{end}}
+                        {{else}}
+                            <tr>
+                                <td colspan="3" class="col-center" style="padding: 20px; color: var(--teks-redup);">
+                                    Belum ada data hari libur nasional.
+                                </td>
+                            </tr>
+                        {{end}}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Form Tambah Libur -->
+    <div class="card" style="width: 320px;">
+        <div class="card-header">
+            <h2 class="card-title">+ Tambah Hari Libur</h2>
+        </div>
+        <div class="card-body">
+            <p style="font-size: 12px; color: var(--teks-redup); margin-bottom: 14px;">
+                Absensi pekerja pada hari Minggu atau tanggal merah yang terdaftar di sini otomatis ditolak oleh sistem.
+            </p>
+
+            <form method="POST" action="/pengaturan/libur/tambah">
+                <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+
+                <div class="form-group">
+                    <label class="form-label" for="libur_tgl">Tanggal Libur</label>
+                    <input type="date" id="libur_tgl" name="tanggal" class="form-control" required value="{{.Today}}">
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="libur_ket">Keterangan Hari Libur</label>
+                    <input type="text" id="libur_ket" name="keterangan" class="form-control" required placeholder="Contoh: Hari Raya Idul Fitri">
+                </div>
+
+                <div style="margin-top: 18px;">
+                    <button type="submit" class="btn btn-primary" style="width: 100%;">Tambah ke Kalender</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{{end}}
+{{end}}

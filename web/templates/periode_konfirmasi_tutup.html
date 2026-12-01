@@ -1,0 +1,80 @@
+{{template "layout" .}}
+{{define "content"}}
+{{with .Preview}}
+<div class="page-header">
+    <div class="page-header-left">
+        <h1 class="page-title">Konfirmasi Setujui dan Tutup Periode</h1>
+        <p class="page-subtitle">Periode #{{.Periode.ID}} &bull; {{.Periode.Jenis}} ({{formatDate .Periode.TglMulai}} s/d {{formatDate .Periode.TglSelesai}})</p>
+    </div>
+    <div class="page-header-right">
+        <a href="/periode/pratinjau?id={{.Periode.ID}}" class="btn btn-outline">← Kembali ke Pratinjau</a>
+    </div>
+</div>
+
+<div class="alert alert-danger" style="margin-bottom: 20px;">
+    <strong>⚠ PERINGATAN PENTING:</strong>
+    <p style="margin-top: 6px;">
+        Tindakan penutupan periode penggajian ini bersifat <strong>PERMANEN</strong> dan <strong>TIDAK DAPAT DIBATALKAN / DIBUKA KEMBALI</strong>.
+    </p>
+    <p style="margin-top: 4px;">
+        Setelah periode ditutup:
+    </p>
+    <ul style="margin: 6px 0 0 20px;">
+        <li>Seluruh data absensi dan jadwal shift pada periode ini akan dikunci permanen baik oleh sistem maupun oleh trigger database.</li>
+        <li>Data hasil gaji dan rincian komponen menjadi snapshot tetap yang tidak dapat dihitung ulang atau diubah.</li>
+        <li>Koreksi kesalahan hanya dapat dilakukan lewat menu Koreksi dan dibayarkan pada periode berikutnya.</li>
+    </ul>
+</div>
+
+<div class="card" style="margin-bottom: 20px;">
+    <div class="card-header">
+        <h2 class="card-title">Ringkasan Penggajian Periode</h2>
+    </div>
+    <div class="card-body">
+        <div class="stats-grid" style="margin-bottom: 20px;">
+            <div class="stat-card">
+                <div class="stat-label">Jenis Periode</div>
+                <div class="stat-value" style="font-size: 18px;">{{.Periode.Jenis}}</div>
+                <div class="stat-desc">{{formatDate .Periode.TglMulai}} s/d {{formatDate .Periode.TglSelesai}}</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Pengajuan Penutupan</div>
+                <div class="stat-value" style="font-size: 16px;">{{if .Periode.DiajukanOlehNama}}{{.Periode.DiajukanOlehNama}}{{else}}Admin{{end}}</div>
+                <div class="stat-desc">{{if .Periode.DiajukanPada}}{{dateTimeID (derefTime .Periode.DiajukanPada)}}{{else}}-{{end}}</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Total Pekerja</div>
+                <div class="stat-value">{{.TotalPekerja}}</div>
+                <div class="stat-desc">Orang terhitung</div>
+            </div>
+            <div class="stat-card stat-card-accent">
+                <div class="stat-label">Total Gaji Dibayarkan</div>
+                <div class="stat-value">{{rupiah .TotalBersih}}</div>
+                <div class="stat-desc">Gaji Pokok: {{rupiah .TotalGajiPokok}} | Lembur: {{rupiah .TotalLembur}}</div>
+            </div>
+        </div>
+
+        {{if .Anomalies}}
+        <div class="alert alert-warning" style="margin-bottom: 20px;">
+            <strong>Peringatan Data Janggal ({{len .Anomalies}}):</strong>
+            <ul style="margin: 6px 0 0 20px;">
+                {{range .Anomalies}}<li>{{.}}</li>{{end}}
+            </ul>
+        </div>
+        {{end}}
+
+        <form method="POST" action="/periode/setujui-tutup" style="margin-top: 24px; display: flex; gap: 12px; align-items: center;">
+            <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+            <input type="hidden" name="periode_id" value="{{.Periode.ID}}">
+            <button type="submit" class="btn btn-primary" style="padding: 10px 24px; font-size: 14px; font-weight: 600;">
+                ✓ Ya, Setujui dan Tutup Periode Ini Secara Permanen
+            </button>
+            <a href="/periode/pratinjau?id={{.Periode.ID}}" class="btn btn-outline" style="padding: 10px 20px;">
+                Batal
+            </a>
+        </form>
+    </div>
+</div>
+{{end}}
+{{end}}
+

@@ -1,0 +1,145 @@
+{{define "content"}}
+<div style="margin-bottom: 20px;">
+    <h1 style="font-size: 20px; font-weight: 700; color: var(--coklat-900);">Jadwal Shift Mingguan</h1>
+    <p style="font-size: 13px; color: var(--teks-redup);">Lihat jadwal shift pekerja per hari. Untuk mengubah shift, gunakan formulir <strong>Ubah Shift Pekerja</strong> di bawah.</p>
+</div>
+
+<!-- Navigasi Minggu -->
+<div class="card" style="margin-bottom: 16px;">
+    <div class="card-body" style="padding: 12px 18px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+        <div style="display: flex; align-items: center; gap: 12px;">
+            <a href="/jadwal?tanggal={{.PrevWeek}}" class="btn btn-sm btn-outline">&laquo; Minggu Sebelumnya</a>
+            <span style="font-size: 15px; font-weight: 700; color: var(--coklat-900);">
+                {{tanggalID .Matrix.TglSenin}} &mdash; {{tanggalID .Matrix.TglSabtu}}
+            </span>
+            <a href="/jadwal?tanggal={{.NextWeek}}" class="btn btn-sm btn-outline">Minggu Berikutnya &raquo;</a>
+        </div>
+
+        <form method="GET" action="/jadwal" class="form-inline" style="margin: 0;">
+            <label class="form-label" style="margin: 0;" for="nav-tgl">Lompat ke Tanggal:</label>
+            <input type="date" id="nav-tgl" name="tanggal" class="form-control" style="width: auto; padding: 4px 8px; font-size: 12px;" value="{{.CurrentSeninStr}}">
+            <button type="submit" class="btn btn-sm btn-outline">Buka</button>
+        </form>
+    </div>
+</div>
+
+<!-- Tabel Matriks Jadwal Mingguan (Read-Only) -->
+<div class="card">
+    <div class="card-header">
+        <h2 class="card-title">Matriks Shift Pekerja</h2>
+    </div>
+    <div class="card-body" style="padding: 0;">
+        <div class="table-responsive">
+            <table class="table" style="font-size: 12px;">
+                <thead>
+                    <tr>
+                        <th style="min-width: 170px;">Pekerja</th>
+                        {{range .Matrix.HariList}}
+                        <th class="{{if .IsHariLibur}}th-libur{{end}}" style="min-width: 135px;">
+                            <div><strong>{{.NamaHari}}</strong></div>
+                            <div style="font-size: 11px; font-weight: normal; opacity: 0.85;">{{tanggalID .Tanggal}}</div>
+                            {{if .IsHariLibur}}
+                            <div style="font-size: 10px; color: var(--bahaya); font-weight: 600; margin-top: 2px;">
+                                [Libur: {{.Keterangan}}]
+                            </div>
+                            {{end}}
+                        </th>
+                        {{end}}
+                    </tr>
+                </thead>
+                <tbody>
+                    {{range .Matrix.Rows}}
+                    <tr>
+                        <td>
+                            <div><strong>{{.Pekerja.Kode}}</strong> - {{.Pekerja.Nama}}</div>
+                            <span class="badge {{if eq .Pekerja.Jenis "HARIAN"}}badge-periode-OPEN{{else}}badge-periode-CALCULATED{{end}}" style="font-size: 10px; padding: 1px 5px;">
+                                {{.Pekerja.Jenis}}
+                            </span>
+                        </td>
+
+                        {{$row := .}}
+                        {{range $.Matrix.HariList}}
+                        {{$tglStr := .TanggalStr}}
+                        {{$assignedShift := index $row.Shifts $tglStr}}
+                        <td {{if .IsHariLibur}}style="background-color: rgba(253, 241, 240, 0.4);"{{end}}>
+                            {{if .IsHariLibur}}
+                            <div style="font-size: 11px; color: var(--bahaya); font-style: italic; padding: 4px 0;">
+                                Libur Nasional
+                            </div>
+                            {{else}}
+                                {{$shiftName := ""}}
+                                {{range $.Matrix.Shifts}}
+                                    {{if eq $assignedShift .ID}}
+                                        {{$shiftName = .Nama}}
+                                    {{end}}
+                                {{end}}
+                                {{if eq $shiftName "Pagi"}}
+                                    <span class="badge badge-periode-OPEN" style="font-size: 11px; padding: 4px 8px;">
+                                        Pagi (07:00-15:00)
+                                    </span>
+                                {{else if eq $shiftName "Siang"}}
+                                    <span class="badge badge-periode-CALCULATED" style="font-size: 11px; padding: 4px 8px;">
+                                        Siang (15:00-23:00)
+                                    </span>
+                                {{else}}
+                                    <span class="badge" style="background-color: var(--coklat-200); color: var(--coklat-800); font-size: 11px; padding: 4px 8px;">
+                                        Libur
+                                    </span>
+                                {{end}}
+                            {{end}}
+                        </td>
+                        {{end}}
+                    </tr>
+                    {{end}}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Panel Ubah Shift Pekerja (Berlaku Periode Berikutnya) -->
+<div class="card" style="margin-top: 20px;">
+    <div class="card-header">
+        <h2 class="card-title">Ubah Shift Pekerja</h2>
+    </div>
+    <div class="card-body">
+        <div style="background-color: rgba(217, 171, 72, 0.12); border: 1px solid rgba(217, 171, 72, 0.5); border-radius: 6px; padding: 10px 14px; margin-bottom: 16px; font-size: 13px;">
+            <strong>Perhatian:</strong> Perubahan shift untuk pekerja <strong>Harian</strong> akan diterapkan mulai <strong>minggu depan</strong> (Senin mendatang).
+            Untuk pekerja <strong>Bulanan</strong>, perubahan baru berlaku pada <strong>awal periode bulan depan</strong>.
+        </div>
+        <form method="POST" action="/jadwal/ubah-shift">
+            <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+            <input type="hidden" name="senin_str" value="{{.CurrentSeninStr}}">
+            <div class="form-row">
+                <div class="form-col">
+                    <div class="form-group">
+                        <label class="form-label" for="pekerja_id">Pekerja</label>
+                        <select id="pekerja_id" name="pekerja_id" class="form-control" required>
+                            <option value="">-- Pilih Pekerja --</option>
+                            {{range .Matrix.Rows}}
+                            <option value="{{.Pekerja.ID}}">{{.Pekerja.Kode}} - {{.Pekerja.Nama}} ({{.Pekerja.Jenis}})</option>
+                            {{end}}
+                        </select>
+                    </div>
+                </div>
+                <div class="form-col">
+                    <div class="form-group">
+                        <label class="form-label" for="new_shift_id">Shift Baru</label>
+                        <select id="new_shift_id" name="new_shift_id" class="form-control" required>
+                            <option value="">-- Pilih Shift --</option>
+                            {{range .Matrix.Shifts}}
+                            <option value="{{.ID}}">{{.Nama}} ({{.JamMulai}} - {{.JamSelesai}})</option>
+                            {{end}}
+                        </select>
+                    </div>
+                </div>
+                <div class="form-col" style="display: flex; align-items: flex-end;">
+                    <div class="form-group" style="width: 100%;">
+                        <button type="submit" class="btn btn-secondary" style="width: 100%;">Terapkan Perubahan Shift</button>
+                    </div>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+{{end}}

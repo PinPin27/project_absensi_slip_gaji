@@ -1,0 +1,200 @@
+{{template "layout" .}}
+{{define "content"}}
+<div class="page-header no-print">
+    <div class="page-header-left">
+        <h1 class="page-title">Rekapitulasi Biaya Gaji & Lembur</h1>
+        <p class="page-subtitle">Ringkasan total biaya operasional penggajian per periode untuk pemilik dan admin</p>
+    </div>
+    <div class="page-header-right" style="display: flex; gap: 8px;">
+        {{if .SelectedPeriodID}}
+        <button type="button" class="btn btn-secondary" onclick="window.print()">🖨 Cetak Rekap</button>
+        <a href="/rekap/pdf?periode_id={{.SelectedPeriodID}}" target="_blank" class="btn btn-primary">Unduh PDF</a>
+        {{end}}
+    </div>
+</div>
+
+<!-- Pemilihan Periode -->
+<div class="card no-print" style="margin-bottom: 20px;">
+    <div class="card-body">
+        <form method="GET" action="/rekap" style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">
+            <label for="periode_id" style="font-weight: 600; font-size: 13px;">Pilih Periode Penggajian:</label>
+            <select name="periode_id" id="periode_id" class="form-control" style="min-width: 280px; padding: 6px 12px; border: 1px solid var(--coklat-300); border-radius: 4px;" onchange="this.form.submit()">
+                {{range .Periods}}
+                <option value="{{.ID}}" {{if eq .ID $.SelectedPeriodID}}selected{{end}}>
+                    #{{.ID}} - {{.Jenis}} ({{formatDate .TglMulai}} s/d {{formatDate .TglSelesai}}) [{{.Status}}]
+                </option>
+                {{else}}
+                <option value="">Belum ada periode yang dihitung</option>
+                {{end}}
+            </select>
+            <button type="submit" class="btn btn-outline btn-sm">Tampilkan</button>
+        </form>
+    </div>
+</div>
+
+{{if not .Periods}}
+<div class="alert alert-warning">
+    Belum ada data periode yang telah dihitung. Silakan jalankan perhitungan gaji pada menu Periode terlebih dahulu.
+</div>
+{{else if .Rekap}}
+{{with .Rekap}}
+<!-- Header Dokumen Cetak -->
+<div style="margin-bottom: 20px; border-bottom: 2px solid var(--coklat-700); padding-bottom: 12px;">
+    <h2 style="font-size: 18px; font-weight: 700; color: var(--coklat-900);">REKAP BIAYA GAJI: {{.Periode.Jenis}}</h2>
+    <p style="font-size: 13px; color: var(--teks-redup); margin-top: 2px;">
+        Rentang: {{formatDate .Periode.TglMulai}} s/d {{formatDate .Periode.TglSelesai}} &bull;
+        Status: <span class="badge badge-periode-{{.Periode.Status}}">{{.Periode.Status}}</span>
+        {{if .Periode.DitutupPada}} &bull; Ditutup oleh {{.Periode.DitutupOlehNama}} pada {{formatDate (derefTime .Periode.DitutupPada)}}{{end}}
+    </p>
+</div>
+
+<!-- Ringkasan Statistik Utama -->
+<div class="stats-grid" style="margin-bottom: 24px;">
+    <div class="stat-card">
+        <div class="stat-label">Total Pekerja</div>
+        <div class="stat-value">{{.SummaryTotal.JumlahPekerja}}</div>
+        <div class="stat-desc">Orang terhitung</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Total Gaji Pokok</div>
+        <div class="stat-value" style="font-size: 18px;">{{rupiah .SummaryTotal.TotalGajiPokok}}</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Total Upah Lembur</div>
+        <div class="stat-value text-success" style="font-size: 18px;">{{rupiah .SummaryTotal.TotalLembur}}</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Tot. Potongan Terlambat</div>
+        <div class="stat-value text-danger" style="font-size: 18px;">{{rupiah .SummaryTotal.TotalPotTerlambat}}</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Tot. Potongan Alpa</div>
+        <div class="stat-value text-danger" style="font-size: 18px;">{{rupiah .SummaryTotal.TotalPotAlpa}}</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Tot. Potongan Kasbon</div>
+        <div class="stat-value text-danger" style="font-size: 18px;">{{rupiah .SummaryTotal.TotalPotKasbon}}</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Total Penyesuaian Koreksi</div>
+        <div class="stat-value" style="font-size: 18px;">{{rupiah .SummaryTotal.TotalKoreksi}}</div>
+    </div>
+    <div class="stat-card stat-card-accent">
+        <div class="stat-label">Total Biaya Gaji Dibayarkan</div>
+        <div class="stat-value" style="font-size: 20px;">{{rupiah .SummaryTotal.TotalBersih}}</div>
+    </div>
+</div>
+
+<!-- Pemecahan Biaya Per Jenis Pekerja (Harian vs Bulanan) -->
+<div class="card" style="margin-bottom: 24px;">
+    <div class="card-header">
+        <h3 class="card-title">Pemecahan Biaya Berdasarkan Jenis Pekerja</h3>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>Kelompok Pekerja</th>
+                        <th class="text-center">Jumlah</th>
+                        <th class="text-right">Gaji Pokok</th>
+                        <th class="text-right">Lembur</th>
+                        <th class="text-right">Pot. Terlambat</th>
+                        <th class="text-right">Pot. Alpa</th>
+                        <th class="text-right">Pot. Kasbon</th>
+                        <th class="text-right">Koreksi</th>
+                        <th class="text-right"><strong>Total Bersih</strong></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>Pekerja Harian</strong></td>
+                        <td class="text-center">{{.SummaryHarian.JumlahPekerja}} org</td>
+                        <td class="text-right">{{rupiah .SummaryHarian.TotalGajiPokok}}</td>
+                        <td class="text-right text-success">{{rupiah .SummaryHarian.TotalLembur}}</td>
+                        <td class="text-right text-danger">{{rupiah .SummaryHarian.TotalPotTerlambat}}</td>
+                        <td class="text-right text-danger">{{rupiah .SummaryHarian.TotalPotAlpa}}</td>
+                        <td class="text-right text-danger">{{rupiah .SummaryHarian.TotalPotKasbon}}</td>
+                        <td class="text-right">{{rupiah .SummaryHarian.TotalKoreksi}}</td>
+                        <td class="text-right font-weight-bold">{{rupiah .SummaryHarian.TotalBersih}}</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Pekerja Bulanan</strong></td>
+                        <td class="text-center">{{.SummaryBulanan.JumlahPekerja}} org</td>
+                        <td class="text-right">{{rupiah .SummaryBulanan.TotalGajiPokok}}</td>
+                        <td class="text-right text-success">{{rupiah .SummaryBulanan.TotalLembur}}</td>
+                        <td class="text-right text-danger">{{rupiah .SummaryBulanan.TotalPotTerlambat}}</td>
+                        <td class="text-right text-danger">{{rupiah .SummaryBulanan.TotalPotAlpa}}</td>
+                        <td class="text-right text-danger">{{rupiah .SummaryBulanan.TotalPotKasbon}}</td>
+                        <td class="text-right">{{rupiah .SummaryBulanan.TotalKoreksi}}</td>
+                        <td class="text-right font-weight-bold">{{rupiah .SummaryBulanan.TotalBersih}}</td>
+                    </tr>
+                    <tr style="background-color: var(--coklat-100); font-weight: 700;">
+                        <td>TOTAL KESELURUHAN</td>
+                        <td class="text-center">{{.SummaryTotal.JumlahPekerja}} org</td>
+                        <td class="text-right">{{rupiah .SummaryTotal.TotalGajiPokok}}</td>
+                        <td class="text-right text-success">{{rupiah .SummaryTotal.TotalLembur}}</td>
+                        <td class="text-right text-danger">{{rupiah .SummaryTotal.TotalPotTerlambat}}</td>
+                        <td class="text-right text-danger">{{rupiah .SummaryTotal.TotalPotAlpa}}</td>
+                        <td class="text-right text-danger">{{rupiah .SummaryTotal.TotalPotKasbon}}</td>
+                        <td class="text-right">{{rupiah .SummaryTotal.TotalKoreksi}}</td>
+                        <td class="text-right" style="color: var(--coklat-900); font-size: 15px;">{{rupiah .SummaryTotal.TotalBersih}}</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Rincian Seluruh Pekerja -->
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title">Daftar Rincian Seluruh Karyawan</h3>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-sm">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Kode</th>
+                        <th>Nama Pekerja</th>
+                        <th>Jenis</th>
+                        <th class="text-right">Hadir</th>
+                        <th class="text-right">Lembur</th>
+                        <th class="text-right">Gaji Pokok</th>
+                        <th class="text-right">Lembur</th>
+                        <th class="text-right">Potongan</th>
+                        <th class="text-right">Koreksi</th>
+                        <th class="text-right"><strong>Total Diterima</strong></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {{range $i, $hg := .DaftarPekerja}}
+                    <tr>
+                        <td>{{add $i 1}}</td>
+                        <td><span class="badge badge-secondary">{{$hg.PekerjaKode}}</span></td>
+                        <td><strong>{{$hg.PekerjaNama}}</strong></td>
+                        <td>{{$hg.PekerjaJenis}}</td>
+                        <td class="text-right">{{$hg.HariHadir}}</td>
+                        <td class="text-right">{{$hg.JamLembur}} jam</td>
+                        <td class="text-right">{{rupiah $hg.GajiPokok}}</td>
+                        <td class="text-right text-success">{{rupiah $hg.Lembur}}</td>
+                        <td class="text-right text-danger">
+                            {{$totPot := totalPotongan $hg.PotTerlambat $hg.PotAlpa $hg.PotKasbon}}
+                            {{if $totPot.IsPositive}}{{rupiah $totPot}}{{else}}-{{end}}
+                        </td>
+                        <td class="text-right">
+                            {{if not $hg.Koreksi.IsZero}}{{rupiah $hg.Koreksi}}{{else}}-{{end}}
+                        </td>
+                        <td class="text-right"><strong>{{rupiah $hg.Total}}</strong></td>
+                    </tr>
+                    {{end}}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{{end}}
+{{end}}
+{{end}}

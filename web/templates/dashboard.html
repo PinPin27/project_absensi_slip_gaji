@@ -1,0 +1,152 @@
+{{define "content"}}
+<div style="margin-bottom: 20px;">
+    <h1 style="font-size: 20px; font-weight: 700; color: var(--coklat-900);">Dasbor Penggajian</h1>
+    <p style="font-size: 13px; color: var(--teks-redup);">Selamat datang di Sistem Penggajian Konveksi Mitra Jaya</p>
+</div>
+
+{{if isAdmin .CurrentRole}}
+<!-- DASBOR ADMIN -->
+<div class="dashboard-grid">
+    <div class="stat-card">
+        <div class="stat-label">Periode Berjalan</div>
+        <div class="stat-value" style="font-size: 18px;">{{.ActivePeriodName}}</div>
+        <div class="stat-desc">Status: <span
+                class="badge badge-periode-{{.ActivePeriodStatus}}">{{.ActivePeriodStatus}}</span></div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Pekerja Belum Absen Hari Ini</div>
+        <div class="stat-value {{if gt .MissingAttendanceCount 0}}text-bahaya{{else}}text-sukses{{end}}">
+            {{.MissingAttendanceCount}}
+        </div>
+        <div class="stat-desc">Dari total {{.TotalActiveWorkers}} pekerja aktif</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Data Absensi Janggal</div>
+        <div class="stat-value {{if gt .AnomalousAttendanceCount 0}}text-peringatan{{else}}text-sukses{{end}}">
+            {{.AnomalousAttendanceCount}}
+        </div>
+        <div class="stat-desc">Perlu diperiksa sebelum hitung</div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h2 class="card-title">Aksi Cepat Admin</h2>
+    </div>
+    <div class="card-body">
+        <div class="btn-group">
+            <a href="/absensi" class="btn btn-primary">Input Absensi Hari Ini</a>
+            <a href="/periode" class="btn btn-secondary">Kelola & Hitung Periode</a>
+            <a href="/jadwal" class="btn btn-outline">Lihat Jadwal Shift</a>
+            <a href="/kasbon" class="btn btn-outline">Catat Kasbon</a>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h2 class="card-title">Daftar Periode Aktif</h2>
+    </div>
+    <div class="card-body" style="padding: 0;">
+        <div class="table-responsive">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>Jenis</th>
+                        <th>Rentang Tanggal</th>
+                        <th>Status</th>
+                        <th>Aksi</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {{if .ActivePeriods}}
+                    {{range .ActivePeriods}}
+                    <tr>
+                        <td><strong>{{.Jenis}}</strong></td>
+                        <td>{{tanggalID .TglMulai}} - {{tanggalID .TglSelesai}}</td>
+                        <td><span class="badge badge-periode-{{.Status}}">{{.Status}}</span></td>
+                        <td>
+                            <a href="/periode/pratinjau?id={{.ID}}" class="btn btn-sm btn-outline">Lihat Pratinjau</a>
+                        </td>
+                    </tr>
+                    {{end}}
+                    {{else}}
+                    <tr>
+                        <td colspan="4" class="col-center" style="padding: 20px; color: var(--teks-redup);">
+                            Tidak ada periode yang sedang aktif. Silakan buat periode baru di menu Periode.
+                        </td>
+                    </tr>
+                    {{end}}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+{{else if isPemilik .CurrentRole}}
+<!-- DASBOR PEMILIK -->
+<div class="dashboard-grid">
+    <div class="stat-card" style="border-left: 4px solid var(--peringatan);">
+        <div class="stat-label">Menunggu Persetujuan</div>
+        <div class="stat-value text-peringatan">{{.PendingApprovalCount}}</div>
+        <div class="stat-desc">Periode siap ditinjau & disetujui</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Biaya Periode Terakhir Ditutup</div>
+        <div class="stat-value" style="font-size: 18px;">{{rupiah .LastClosedTotal}}</div>
+        <div class="stat-desc">Lembur: {{rupiah .LastClosedOvertime}}</div>
+    </div>
+</div>
+
+{{if .PendingPeriods}}
+<div class="card" style="border-left: 4px solid var(--peringatan);">
+    <div class="card-header">
+        <h2 class="card-title" style="color: var(--peringatan);">Periode Menunggu Persetujuan Tutup</h2>
+    </div>
+    <div class="card-body" style="padding: 0;">
+        <div class="table-responsive">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>Jenis</th>
+                        <th>Rentang Periode</th>
+                        <th>Diajukan Oleh</th>
+                        <th>Waktu Diajukan</th>
+                        <th>Aksi</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {{range .PendingPeriods}}
+                    <tr>
+                        <td><strong>{{.Jenis}}</strong></td>
+                        <td>{{tanggalID .TglMulai}} s/d {{tanggalID .TglSelesai}}</td>
+                        <td>{{.DiajukanOlehNama}}</td>
+                        <td>{{dateTimeID .DiajukanPada}}</td>
+                        <td>
+                            <a href="/periode/pratinjau?id={{.ID}}" class="btn btn-sm btn-primary">Pratinjau &
+                                Persetujuan</a>
+                        </td>
+                    </tr>
+                    {{end}}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{{end}}
+
+<div class="card">
+    <div class="card-header">
+        <h2 class="card-title">Akses Cepat Pemilik</h2>
+    </div>
+    <div class="card-body">
+        <div class="btn-group">
+            <a href="/rekap" class="btn btn-primary">Lihat Rekap Biaya Penggajian</a>
+            <a href="/slip" class="btn btn-secondary">Cetak Slip Gaji</a>
+            <a href="/periode" class="btn btn-outline">Arsip Semua Periode</a>
+        </div>
+    </div>
+</div>
+
+{{end}}
+{{end}}

@@ -1,0 +1,56 @@
+{{template "layout" .}}
+{{define "content"}}
+<div class="page-header">
+    <div class="page-header-left">
+        <h1 class="page-title">Catat Kasbon</h1>
+        <p class="page-subtitle">Tambah data pinjaman / kasbon pekerja</p>
+    </div>
+    <div class="page-header-right">
+        <a href="/kasbon" class="btn btn-outline">← Kembali</a>
+    </div>
+</div>
+
+<div class="card" style="max-width: 560px;">
+    <div class="card-header">
+        <h3 class="card-title">Form Kasbon Baru</h3>
+    </div>
+    <div class="card-body">
+        <form method="POST" action="/kasbon/tambah">
+            <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+
+            <div class="form-group">
+                <label class="form-label" for="pekerja_id">Pekerja</label>
+                <select id="pekerja_id" name="pekerja_id" class="form-control" required>
+                    <option value="">-- Pilih Pekerja --</option>
+                    {{range .Workers}}
+                    <option value="{{.ID}}">{{.Kode}} – {{.Nama}}</option>
+                    {{end}}
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="tanggal">Tanggal Kasbon</label>
+                <input type="date" id="tanggal" name="tanggal" class="form-control" required
+                    value="{{today}}">
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="jumlah">Jumlah (Rp)</label>
+                <input type="number" id="jumlah" name="jumlah" class="form-control"
+                    min="1000" step="1000" placeholder="Contoh: 500000" required>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="keterangan">Keterangan</label>
+                <textarea id="keterangan" name="keterangan" class="form-control" rows="3"
+                    placeholder="Alasan kasbon (opsional)"></textarea>
+            </div>
+
+            <div class="form-actions">
+                <button type="submit" class="btn btn-primary">Simpan Kasbon</button>
+                <a href="/kasbon" class="btn btn-outline">Batal</a>
+            </div>
+        </form>
+    </div>
+</div>
+{{end}}

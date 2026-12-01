@@ -1,0 +1,366 @@
+{{define "content"}}
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 12px;">
+    <div>
+        <h1 style="font-size: 20px; font-weight: 700; color: var(--coklat-900);">Input Absensi Massal</h1>
+        <p style="font-size: 13px; color: var(--teks-redup);">Pencatatan kartu absensi harian seluruh pekerja per tanggal kerja</p>
+    </div>
+</div>
+
+<!-- Navigasi Tanggal -->
+<div class="card" style="margin-bottom: 16px;">
+    <div class="card-body" style="padding: 12px 18px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+        <div style="display: flex; align-items: center; gap: 12px;">
+            <a href="/absensi?tanggal={{.PrevDay}}{{if .FilterJenis}}&jenis={{.FilterJenis}}{{end}}{{if .SortOrder}}&sort={{.SortOrder}}{{end}}" class="btn btn-sm btn-outline">&laquo; Hari Sebelumnya</a>
+            <span style="font-size: 16px; font-weight: 700; color: var(--coklat-900);">
+                {{.Sheet.NamaHari}}, {{tanggalID .Sheet.Tanggal}}
+            </span>
+            <a href="/absensi?tanggal={{.NextDay}}{{if .FilterJenis}}&jenis={{.FilterJenis}}{{end}}{{if .SortOrder}}&sort={{.SortOrder}}{{end}}" class="btn btn-sm btn-outline">Hari Berikutnya &raquo;</a>
+        </div>
+
+        <form method="GET" action="/absensi" class="form-inline" style="margin: 0;">
+            <input type="hidden" name="jenis" value="{{.FilterJenis}}">
+            <input type="hidden" name="sort" value="{{.SortOrder}}">
+            <label class="form-label" style="margin: 0;" for="pilih-tanggal">Pilih Tanggal:</label>
+            <input type="date" id="pilih-tanggal" name="tanggal" class="form-control" style="width: auto; padding: 4px 8px; font-size: 12px;" value="{{.Sheet.TanggalStr}}">
+            <button type="submit" class="btn btn-sm btn-outline">Buka</button>
+        </form>
+    </div>
+</div>
+
+{{if .Sheet.IsSunday}}
+<!-- PESAN HARI MINGGU -->
+<div class="alert alert-warning" style="padding: 24px; text-align: center;">
+    <h3 style="font-size: 16px; margin-bottom: 8px; color: var(--coklat-900);">Hari Minggu: Bukan Hari Kerja</h3>
+    <p style="color: var(--teks-redup); max-width: 500px; margin: 0 auto;">
+        Konveksi Mitra Jaya beroperasi Senin sampai Sabtu. Pada hari Minggu tidak ada jam kerja dan tidak ada lembur, sehingga formulir absensi dinonaktifkan.
+    </p>
+</div>
+
+{{else if .Sheet.IsHoliday}}
+<!-- PESAN TANGGAL MERAH / HARI LIBUR NASIONAL -->
+<div class="alert alert-warning" style="padding: 24px; text-align: center;">
+    <h3 style="font-size: 16px; margin-bottom: 8px; color: var(--coklat-900);">
+        Tanggal Merah: {{.Sheet.HolidayKeterangan}}
+    </h3>
+    <p style="color: var(--teks-redup); max-width: 500px; margin: 0 auto;">
+        Hari ini terdaftar sebagai Hari Libur Nasional di kalender sistem. Sesuai aturan perusahaan, tidak ada kegiatan kerja dan lembur pada hari libur nasional.
+    </p>
+</div>
+
+{{else}}
+<!-- FORM ABSENSI MASSAL -->
+
+{{if .Sheet.IsClosed}}
+<div class="alert alert-warning">
+    <strong>Perhatian:</strong> {{.Sheet.ClosedPeriodText}}
+</div>
+{{end}}
+
+<!-- Bar Filter Jenis & Pengurutan Pekerja -->
+<div class="card" style="margin-bottom: 16px;">
+    <div class="card-body" style="padding: 10px 18px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
+        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+            <span style="font-size: 12px; font-weight: 600; color: var(--coklat-900);">Filter:</span>
+            <a href="/absensi?tanggal={{.Sheet.TanggalStr}}{{if .SortOrder}}&sort={{.SortOrder}}{{end}}"
+               class="btn btn-sm {{if eq .FilterJenis ""}}btn-primary{{else}}btn-outline{{end}}"
+               style="font-size: 11px; padding: 4px 10px;">
+                Semua Pekerja ({{.TotalCount}})
+            </a>
+            <a href="/absensi?tanggal={{.Sheet.TanggalStr}}&jenis=HARIAN{{if .SortOrder}}&sort={{.SortOrder}}{{end}}"
+               class="btn btn-sm {{if eq .FilterJenis "HARIAN"}}btn-primary{{else}}btn-outline{{end}}"
+               style="font-size: 11px; padding: 4px 10px;">
+                Pekerja Harian ({{.HarianCount}})
+            </a>
+            <a href="/absensi?tanggal={{.Sheet.TanggalStr}}&jenis=BULANAN{{if .SortOrder}}&sort={{.SortOrder}}{{end}}"
+               class="btn btn-sm {{if eq .FilterJenis "BULANAN"}}btn-primary{{else}}btn-outline{{end}}"
+               style="font-size: 11px; padding: 4px 10px;">
+                Pekerja Bulanan ({{.BulananCount}})
+            </a>
+        </div>
+
+        <form method="GET" action="/absensi" class="form-inline" style="margin: 0; gap: 6px;">
+            <input type="hidden" name="tanggal" value="{{.Sheet.TanggalStr}}">
+            <input type="hidden" name="jenis" value="{{.FilterJenis}}">
+            <label class="form-label" style="margin: 0; font-size: 12px;" for="sort-pekerja">Urutkan:</label>
+            <select name="sort" id="sort-pekerja" class="form-control" style="width: auto; padding: 4px 8px; font-size: 12px;" onchange="this.form.submit()">
+                <option value="" {{if eq .SortOrder ""}}selected{{end}}>Default (Ada Jadwal Dahulu)</option>
+                <option value="bulanan" {{if eq .SortOrder "bulanan"}}selected{{end}}>Pekerja Bulanan Dahulu</option>
+                <option value="harian" {{if eq .SortOrder "harian"}}selected{{end}}>Pekerja Harian Dahulu</option>
+                <option value="kode" {{if eq .SortOrder "kode"}}selected{{end}}>Kode Pekerja (A-Z)</option>
+                <option value="nama" {{if eq .SortOrder "nama"}}selected{{end}}>Nama Pekerja (A-Z)</option>
+            </select>
+        </form>
+    </div>
+</div>
+
+<!-- Bilah Aksi Cepat Terapkan Status -->
+{{if not .Sheet.IsClosed}}
+<div class="card" style="margin-bottom: 16px; background-color: var(--coklat-100);">
+    <div class="card-body" style="padding: 12px 18px;">
+        <form method="POST" action="/absensi/terapkan-status" id="form-batch-status" class="form-inline" style="flex-wrap: wrap; gap: 8px;">
+            <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+            <input type="hidden" name="tanggal_str" value="{{.Sheet.TanggalStr}}">
+            <input type="hidden" name="filter_jenis" value="{{.FilterJenis}}">
+            <input type="hidden" name="sort_order" value="{{.SortOrder}}">
+
+            <span style="font-size: 12px; font-weight: 600; color: var(--coklat-900);">Aksi Cepat Status Massal:</span>
+            <label class="form-label" style="margin: 0; font-size: 12px;" for="batch-status-select">Terapkan status:</label>
+            <select name="batch_status" id="batch-status-select" class="form-control" style="width: auto; padding: 4px 8px; font-size: 12px;">
+                <option value="HADIR">HADIR (Sesuai Jam Standar Shift)</option>
+                <option value="SAKIT">SAKIT</option>
+                <option value="IZIN">IZIN</option>
+                <option value="CUTI">CUTI</option>
+                <option value="ALPA">ALPA</option>
+            </select>
+            <button type="submit" class="btn btn-sm btn-secondary" onclick="syncSelectedCheckboxes()">
+                Terapkan ke Pekerja yang Dicentang
+            </button>
+            <span style="font-size: 11px; color: var(--teks-redup); margin-left: 4px;">
+                (Centang kotak di header tabel untuk memilih semua pekerja sekaligus)
+            </span>
+        </form>
+    </div>
+</div>
+{{end}}
+
+<!-- Form Tabel Isian Massal -->
+<form method="POST" action="/absensi/simpan" id="form-absensi-main">
+    <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+    <input type="hidden" name="tanggal_str" value="{{.Sheet.TanggalStr}}">
+    <input type="hidden" name="filter_jenis" value="{{.FilterJenis}}">
+    <input type="hidden" name="sort_order" value="{{.SortOrder}}">
+
+    <div class="card">
+        <div class="card-header" style="justify-content: space-between;">
+            <h2 class="card-title">Daftar Pekerja & Kartu Absensi</h2>
+            {{if not .Sheet.IsClosed}}
+            <button type="submit" class="btn btn-sm btn-primary">Simpan Semua Absensi</button>
+            {{end}}
+        </div>
+        <div class="card-body" style="padding: 0;">
+            <div class="table-responsive">
+                <table class="table" style="font-size: 12px;">
+                    <thead>
+                        <tr>
+                            {{if not .Sheet.IsClosed}}
+                            <th style="width: 30px; text-align: center;">
+                                <input type="checkbox" id="check-all" title="Pilih Semua" onclick="toggleSelectAll(this)">
+                            </th>
+                            {{end}}
+                            <th style="min-width: 160px;">Kode & Nama</th>
+                            <th style="min-width: 120px;">Shift</th>
+                            <th style="min-width: 110px;">Status</th>
+                            <th style="min-width: 125px; text-align: center;">Telat (>15 mnt)</th>
+                            <th style="min-width: 115px;">Lembur (Jam)</th>
+                            <th style="min-width: 140px;">Keterangan & Rincian</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {{range .Sheet.Rows}}
+                        {{$w := .Pekerja}}
+                        {{$a := .Absensi}}
+                        <tr {{if not .HasJadwal}}style="background-color: #FAFAF8; opacity: 0.8;"{{else if .IsJanggal}}style="background-color: #FFF9ED;"{{end}}>
+                            {{if not $.Sheet.IsClosed}}
+                            <td style="text-align: center;">
+                                {{if .HasJadwal}}
+                                <input type="checkbox" name="selected_pekerja" value="{{$w.ID}}" class="cb-worker">
+                                {{else}}
+                                <input type="checkbox" disabled title="Pekerja belum memiliki jadwal pada tanggal ini" style="opacity: 0.3; cursor: not-allowed;">
+                                {{end}}
+                            </td>
+                            {{end}}
+
+                            <td>
+                                <div><strong>{{$w.Kode}}</strong> - {{$w.Nama}}</div>
+                                <div style="display: flex; gap: 4px; margin-top: 2px;">
+                                    <span class="badge {{if eq $w.Jenis "HARIAN"}}badge-periode-OPEN{{else}}badge-periode-CALCULATED{{end}}" style="font-size: 9px; padding: 1px 4px;">
+                                        {{$w.Jenis}}
+                                    </span>
+                                    {{if .HasJadwal}}
+                                    <span class="badge badge-absensi-HADIR" style="font-size: 9px; padding: 1px 4px;">Ada Jadwal</span>
+                                    {{else}}
+                                    <span class="badge" style="background-color: var(--coklat-200); color: var(--coklat-800); font-size: 9px; padding: 1px 4px;">Tanpa Jadwal</span>
+                                    {{end}}
+                                </div>
+                            </td>
+
+                            <!-- Kolom Pilihan Shift (Read-Only dari Jadwal Shift) -->
+                            <td>
+                                {{if .HasJadwal}}
+                                    {{$targetID := .ScheduledShiftID}}
+                                    {{if $a}}
+                                        {{if $a.ShiftID}}{{$targetID = $a.ShiftID}}{{end}}
+                                    {{end}}
+                                    {{$shiftName := "Pagi"}}
+                                    {{$shiftJam := "07:00:00 - 15:00:00"}}
+                                    {{range $.Sheet.Shifts}}
+                                        {{if eq $targetID .ID}}
+                                            {{$shiftName = .Nama}}
+                                            {{$shiftJam = printf "%s - %s" .JamMulai .JamSelesai}}
+                                        {{end}}
+                                    {{end}}
+
+                                    {{if eq $w.Jenis "BULANAN"}}
+                                        <span class="badge badge-periode-OPEN" style="font-size: 11px; padding: 4px 6px;">
+                                            {{$shiftName}} (Tetap)
+                                        </span>
+                                    {{else}}
+                                        <span class="badge {{if eq $shiftName "Pagi"}}badge-periode-OPEN{{else}}badge-periode-CALCULATED{{end}}" style="font-size: 11px; padding: 4px 6px;">
+                                            {{$shiftName}} ({{$shiftJam}})
+                                        </span>
+                                    {{end}}
+                                    <input type="hidden" name="shift_{{$w.ID}}" value="{{$targetID}}">
+                                {{else}}
+                                    <span class="badge" style="background-color: var(--coklat-200); color: var(--coklat-800); font-size: 11px; padding: 4px 6px;">
+                                        Tidak Ada Jadwal
+                                    </span>
+                                {{end}}
+                            </td>
+
+                            <!-- Kolom Status -->
+                            <td>
+                                {{if $.Sheet.IsClosed}}
+                                    {{if $a}}
+                                    <span class="badge badge-absensi-{{$a.Status}}">{{$a.Status}}</span>
+                                    {{else}}
+                                    <span style="color: var(--teks-redup);">-</span>
+                                    {{end}}
+                                {{else if not .HasJadwal}}
+                                    <select class="form-control" style="font-size: 12px; padding: 4px 6px; background-color: var(--coklat-100); opacity: 0.6; cursor: not-allowed;" disabled title="Pekerja belum memiliki jadwal pada tanggal ini">
+                                        <option value="">-- Tanpa Jadwal --</option>
+                                    </select>
+                                {{else}}
+                                    <select name="status_{{$w.ID}}" class="form-control" style="font-size: 12px; padding: 4px 6px;">
+                                        <option value="">-- Belum Absen --</option>
+                                        <option value="HADIR" {{if $a}}{{if eq $a.Status "HADIR"}}selected{{end}}{{end}}>HADIR</option>
+                                        <option value="ALPA" {{if $a}}{{if eq $a.Status "ALPA"}}selected{{end}}{{end}}>ALPA</option>
+                                        <option value="SAKIT" {{if $a}}{{if eq $a.Status "SAKIT"}}selected{{end}}{{end}}>SAKIT</option>
+                                        <option value="IZIN" {{if $a}}{{if eq $a.Status "IZIN"}}selected{{end}}{{end}}>IZIN</option>
+                                        <option value="CUTI" {{if $a}}{{if eq $a.Status "CUTI"}}selected{{end}}{{end}}>CUTI</option>
+                                    </select>
+                                {{end}}
+                            </td>
+
+                            <!-- Kolom Telat (> 15 mnt) -->
+                            <td style="text-align: center;">
+                                {{if $.Sheet.IsClosed}}
+                                    {{if and $a .IsTerlambat}}
+                                        <span class="text-bahaya fw-600" style="font-size: 11px;">Ya (Potong 1 Jam)</span>
+                                    {{else}}
+                                        <span class="text-redup" style="font-size: 11px;">Tidak</span>
+                                    {{end}}
+                                {{else if not .HasJadwal}}
+                                    <label style="display: inline-flex; align-items: center; justify-content: center; gap: 5px; opacity: 0.4; cursor: not-allowed; margin: 0; font-size: 12px;" title="Pekerja belum memiliki jadwal pada tanggal ini">
+                                        <input type="checkbox" disabled style="cursor: not-allowed;">
+                                        <span>Ya</span>
+                                    </label>
+                                {{else}}
+                                    <label style="display: inline-flex; align-items: center; justify-content: center; gap: 5px; cursor: pointer; margin: 0; font-size: 12px;">
+                                        <input type="checkbox" name="terlambat_{{$w.ID}}" value="1" {{if .IsTerlambat}}checked{{end}}>
+                                        <span>Ya</span>
+                                    </label>
+                                {{end}}
+                            </td>
+
+                            <!-- Kolom Lembur (Jam) -->
+                            <td>
+                                {{if $.Sheet.IsClosed}}
+                                    {{if and $a (gt $a.MenitLembur 0)}}
+                                        <span class="text-sukses fw-600" style="font-size: 12px;">{{menitKeJam $a.MenitLembur}} jam</span>
+                                    {{else}}
+                                        <span class="text-redup" style="font-size: 12px;">0 jam</span>
+                                    {{end}}
+                                {{else if not .HasJadwal}}
+                                    <div style="display: flex; align-items: center; gap: 4px; opacity: 0.4;">
+                                        <input type="number" class="form-control" style="width: 65px; font-size: 12px; padding: 4px 6px; text-align: right; cursor: not-allowed;" value="0" disabled title="Pekerja belum memiliki jadwal pada tanggal ini">
+                                        <span style="font-size: 11px; color: var(--teks-redup);">jam</span>
+                                    </div>
+                                {{else}}
+                                    <div style="display: flex; align-items: center; gap: 4px;">
+                                        <input type="number" name="lembur_{{$w.ID}}" min="0" max="10" step="0.5" class="form-control" style="width: 65px; font-size: 12px; padding: 4px 6px; text-align: right;"
+                                            value="{{if $a}}{{menitKeJam $a.MenitLembur}}{{else}}0{{end}}">
+                                        <span style="font-size: 11px; color: var(--teks-redup);">jam</span>
+                                    </div>
+                                {{end}}
+                            </td>
+
+                            <!-- Kolom Info & Tanda Janggal -->
+                            <td>
+                                {{if $a}}
+                                    <div style="display: flex; flex-direction: column; gap: 3px;">
+                                        {{if and $a.JamMasuk $a.JamKeluar}}
+                                        <span style="font-size: 11px; color: var(--teks-redup);">
+                                            Jam: {{formatJam $a.JamMasuk}} - {{formatJam $a.JamKeluar}}
+                                        </span>
+                                        {{end}}
+
+                                        {{if .IsTerlambat}}
+                                        <span class="text-bahaya fw-600" style="font-size: 11px;">
+                                            &bull; Potongan: 1 jam upah
+                                        </span>
+                                        {{end}}
+
+                                        {{if gt $a.MenitLembur 0}}
+                                        <span class="text-sukses fw-600" style="font-size: 11px;">
+                                            &bull; Lembur: {{$a.MenitLembur}} mnt ({{menitKeJam $a.MenitLembur}} jam)
+                                        </span>
+                                        {{end}}
+
+                                        {{if .IsJanggal}}
+                                        <span class="badge" style="background-color: #FDF8ED; color: var(--peringatan); border: 1px solid var(--coklat-300);" title="{{.JanggalAlasan}}">
+                                            ⚠️ Janggal: {{.JanggalAlasan}}
+                                        </span>
+                                        {{end}}
+                                    </div>
+                                {{else if not .HasJadwal}}
+                                    <span style="font-size: 11px; color: var(--peringatan); font-style: italic;">
+                                        ⚠️ Belum memiliki jadwal
+                                    </span>
+                                {{else}}
+                                    <span style="font-size: 11px; color: var(--teks-redup);">Belum ada data</span>
+                                {{end}}
+                            </td>
+                        </tr>
+                        {{end}}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        {{if not .Sheet.IsClosed}}
+        <div style="padding: 14px 18px; border-top: 1px solid var(--coklat-300); background-color: var(--surface); display: flex; justify-content: flex-end;">
+            <button type="submit" class="btn btn-primary">Simpan Semua Absensi</button>
+        </div>
+        {{end}}
+    </div>
+</form>
+{{end}}
+
+<script>
+function toggleSelectAll(master) {
+    var cbs = document.querySelectorAll('.cb-worker');
+    for (var i = 0; i < cbs.length; i++) {
+        if (!cbs[i].disabled) {
+            cbs[i].checked = master.checked;
+        }
+    }
+}
+
+function syncSelectedCheckboxes() {
+    var formBatch = document.getElementById('form-batch-status');
+    // Hapus input hidden pekerja lama jika ada
+    var oldInputs = formBatch.querySelectorAll('input[name="selected_pekerja"]');
+    for (var j = 0; j < oldInputs.length; j++) {
+        oldInputs[j].remove();
+    }
+    // Tambahkan input hidden dari yang dicentang di tabel
+    var cbs = document.querySelectorAll('.cb-worker:checked');
+    for (var i = 0; i < cbs.length; i++) {
+        var hidden = document.createElement('input');
+        hidden.type = 'hidden';
+        hidden.name = 'selected_pekerja';
+        hidden.value = cbs[i].value;
+        formBatch.appendChild(hidden);
+    }
+}
+</script>
+{{end}}

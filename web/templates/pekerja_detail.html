@@ -1,0 +1,130 @@
+{{define "content"}}
+<div style="margin-bottom: 20px;">
+    <a href="/pekerja" style="font-size: 13px; color: var(--merah-700); text-decoration: none;">&larr; Kembali ke Daftar Pekerja</a>
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 6px;">
+        <div>
+            <h1 style="font-size: 20px; font-weight: 700; color: var(--coklat-900);">
+                {{.Worker.Nama}} <span style="font-size: 15px; font-weight: normal; color: var(--teks-redup);">({{.Worker.Kode}})</span>
+            </h1>
+            <p style="font-size: 13px; color: var(--teks-redup);">Pekerja {{.Worker.Jenis}} &bull; Status: {{if .Worker.Aktif}}<span class="badge badge-absensi-HADIR">Aktif</span>{{else}}<span class="badge badge-absensi-ALPA">Non-Aktif</span>{{end}}</p>
+        </div>
+        <div>
+            <a href="/pekerja/ubah?id={{.Worker.ID}}" class="btn btn-outline">Ubah Profil</a>
+        </div>
+    </div>
+</div>
+
+<div class="dashboard-grid">
+    <div class="stat-card">
+        <div class="stat-label">Jenis & Tanggal Mulai</div>
+        <div class="stat-value" style="font-size: 16px;">{{.Worker.Jenis}}</div>
+        <div class="stat-desc">Mulai: {{tanggalID .Worker.TglMulai}} {{if .Worker.TglBerhenti}}&bull; Berhenti: {{tanggalID .Worker.TglBerhenti}}{{end}}</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Upah Harian Saat Ini</div>
+        <div class="stat-value" style="font-size: 18px;">{{rupiah .Worker.UpahHarianSaatIni}}</div>
+        <div class="stat-desc">Per jam (÷8): Rp {{rupiah .Worker.UpahHarianSaatIni}}</div>
+    </div>
+    {{if eq .Worker.Jenis "BULANAN"}}
+    <div class="stat-card">
+        <div class="stat-label">Gaji Bulanan Tetap</div>
+        <div class="stat-value" style="font-size: 18px;">{{rupiah .Worker.GajiBulananSaatIni}}</div>
+        <div class="stat-desc">Per jam (÷173) &bull; Potong alpa: {{rupiah .Worker.UpahHarianSaatIni}}/hari</div>
+    </div>
+    {{end}}
+</div>
+
+<!-- Tabel Riwayat Upah -->
+<div class="card">
+    <div class="card-header">
+        <h2 class="card-title">Riwayat Perubahan Upah</h2>
+    </div>
+    <div class="card-body" style="padding: 0;">
+        <div class="table-responsive">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>Mulai Berlaku</th>
+                        <th class="col-money">Upah Harian (Rp)</th>
+                        {{if eq .Worker.Jenis "BULANAN"}}
+                        <th class="col-money">Gaji Bulanan (Rp)</th>
+                        {{end}}
+                        <th>Alasan Perubahan</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {{if .WageHistory}}
+                        {{range .WageHistory}}
+                        <tr>
+                            <td><strong>{{tanggalID .BerlakuMulai}}</strong></td>
+                            <td class="col-money">{{rupiah .UpahHarian}}</td>
+                            {{if eq $.Worker.Jenis "BULANAN"}}
+                            <td class="col-money">{{if .GajiBulanan}}{{rupiah .GajiBulanan}}{{else}}-{{end}}</td>
+                            {{end}}
+                            <td>{{.Alasan}}</td>
+                        </tr>
+                        {{end}}
+                    {{else}}
+                        <tr>
+                            <td colspan="4" class="col-center" style="padding: 20px; color: var(--teks-redup);">
+                                Belum ada riwayat upah yang tercatat.
+                            </td>
+                        </tr>
+                    {{end}}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Form Tambah Riwayat Upah Baru -->
+<div class="card" style="max-width: 600px;">
+    <div class="card-header">
+        <h2 class="card-title">+ Tambah Penyesuaian Upah Baru</h2>
+    </div>
+    <div class="card-body">
+        <p style="font-size: 12px; color: var(--teks-redup); margin-bottom: 16px;">
+            Setiap penyesuaian upah (seperti kenaikan UMK atau promosi jabatan) akan menambah baris baru. Upah yang berlaku pada tanggal kerja absensi akan otomatis mengikuti tanggal mulai berlaku ini.
+        </p>
+
+        <form method="POST" action="/pekerja/upah/tambah">
+            <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+            <input type="hidden" name="pekerja_id" value="{{.Worker.ID}}">
+
+            <div class="form-group">
+                <label class="form-label" for="berlaku_mulai">Tanggal Mulai Berlaku</label>
+                <input type="date" id="berlaku_mulai" name="berlaku_mulai" class="form-control" required value="{{.Today}}">
+            </div>
+
+            <div class="form-row">
+                <div class="form-col">
+                    <div class="form-group">
+                        <label class="form-label" for="upah_harian">
+                            Upah Harian Baru (Rp)
+                            {{if eq .Worker.Jenis "BULANAN"}}<span style="font-size: 11px; font-weight: normal; color: var(--teks-redup);">(Tarif alpa)</span>{{end}}
+                        </label>
+                        <input type="number" id="upah_harian" name="upah_harian" class="form-control" required placeholder="Contoh: 110000" min="1">
+                    </div>
+                </div>
+                {{if eq .Worker.Jenis "BULANAN"}}
+                <div class="form-col">
+                    <div class="form-group">
+                        <label class="form-label" for="gaji_bulanan">Gaji Bulanan Baru (Rp)</label>
+                        <input type="number" id="gaji_bulanan" name="gaji_bulanan" class="form-control" required placeholder="Contoh: 3800000" min="1">
+                    </div>
+                </div>
+                {{end}}
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="alasan">Alasan Penyesuaian Upah</label>
+                <input type="text" id="alasan" name="alasan" class="form-control" required placeholder="Contoh: Kenaikan UMK 2026 / Kenaikan Jabatan">
+            </div>
+
+            <div style="margin-top: 18px;">
+                <button type="submit" class="btn btn-primary">Simpan Penyesuaian Upah</button>
+            </div>
+        </form>
+    </div>
+</div>
+{{end}}

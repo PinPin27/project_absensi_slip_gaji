@@ -1,0 +1,77 @@
+{{template "layout" .}}
+{{define "content"}}
+<div class="page-header">
+    <div class="page-header-left">
+        <h1 class="page-title">Riwayat Koreksi Gaji</h1>
+        <p class="page-subtitle">Penyesuaian gaji periode lampau yang diterapkan pada periode berjalan</p>
+    </div>
+    <div class="page-header-right">
+        {{if isAdmin .CurrentRole}}
+        <a href="/koreksi/tambah" class="btn btn-primary">+ Tambah Koreksi (Manual)</a>
+        {{end}}
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Waktu Dibuat</th>
+                        <th>Jenis</th>
+                        <th>Pekerja</th>
+                        <th>Periode Asal</th>
+                        <th>Periode Terapan</th>
+                        <th class="text-right">Selisih Nominal</th>
+                        <th>Alasan</th>
+                        <th>Dibuat Oleh</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {{range $i, $k := .Corrections}}
+                    <tr>
+                        <td>{{add $i 1}}</td>
+                        <td>{{dateTimeID $k.DibuatPada}}</td>
+                        <td>
+                            <span class="badge {{if eq $k.Jenis "MANUAL"}}badge-info{{else}}badge-purple{{end}}">
+                                {{$k.Jenis}}
+                            </span>
+                        </td>
+                        <td>
+                            <strong>{{$k.PekerjaNama}}</strong>
+                            <br><small class="text-muted">{{$k.PekerjaKode}}</small>
+                        </td>
+                        <td>
+                            <span style="font-size: 12px;">{{$k.PeriodeAsalLabel}}</span>
+                        </td>
+                        <td>
+                            <span style="font-size: 12px; font-weight: 500;">{{$k.PeriodeTerapanLabel}}</span>
+                        </td>
+                        <td class="text-right">
+                            {{if $k.Selisih.IsPositive}}
+                            <strong class="text-success">+{{rupiah $k.Selisih}}</strong>
+                            <br><small class="text-muted">(kurang bayar)</small>
+                            {{else}}
+                            <strong class="text-danger">{{rupiah $k.Selisih}}</strong>
+                            <br><small class="text-muted">(lebih bayar)</small>
+                            {{end}}
+                        </td>
+                        <td style="max-width: 250px;">{{$k.Alasan}}</td>
+                        <td>{{if $k.DibuatOlehNama}}{{$k.DibuatOlehNama}}{{else}}Admin{{end}}</td>
+                    </tr>
+                    {{else}}
+                    <tr>
+                        <td colspan="9" class="text-center text-muted" style="padding: 2.5rem;">
+                            Belum ada riwayat koreksi gaji.
+                        </td>
+                    </tr>
+                    {{end}}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{{end}}
+

@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Masuk - Konveksi Mitra Jaya</title>
+    <link rel="stylesheet" href="/static/style.css?v=2">
+</head>
+<body class="login-body">
+    <div class="login-card">
+        <div class="login-header">
+            <h1 class="login-brand">MITRA JAYA</h1>
+            <p class="login-sub">Sistem Penggajian Pekerja Harian & Shift</p>
+        </div>
+
+        {{if .FlashError}}
+        <div class="alert alert-danger">
+            {{.FlashError}}
+        </div>
+        {{end}}
+
+        {{if .FlashSuccess}}
+        <div class="alert alert-success">
+            {{.FlashSuccess}}
+        </div>
+        {{end}}
+
+        <form method="POST" action="/login">
+            <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+
+            <div class="form-group">
+                <label class="form-label" for="username">Nama Pengguna (Username)</label>
+                <input type="text" id="username" name="username" class="form-control" required autofocus placeholder="Contoh: admin atau pemilik" value="{{.Username}}">
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="password">Kata Sandi (Password)</label>
+                <input type="password" id="password" name="password" class="form-control" required placeholder="Masukkan kata sandi">
+            </div>
+
+            <div style="margin-top: 20px;">
+                <button type="submit" class="btn btn-primary" style="width: 100%; padding: 8px 16px;">Masuk ke Aplikasi</button>
+            </div>
+        </form>
+    </div>
+</body>
+</html>

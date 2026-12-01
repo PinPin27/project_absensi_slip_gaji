@@ -1,0 +1,13 @@
+{{define "content"}}
+<div class="card" style="max-width: 500px; margin: 40px auto; text-align: center;">
+    <div class="card-header" style="justify-content: center; background-color: #FDF1F0;">
+        <h2 class="card-title" style="color: var(--bahaya);">403 - Akses Ditolak</h2>
+    </div>
+    <div class="card-body" style="padding: 30px;">
+        <p style="margin-bottom: 20px; color: var(--teks-redup);">
+            Peran akun Anda (<strong>{{.CurrentRole}}</strong>) tidak memiliki izin untuk mengakses halaman ini.
+        </p>
+        <a href="/dashboard" class="btn btn-primary">Kembali ke Dasbor</a>
+    </div>
+</div>
+{{end}}

@@ -1,0 +1,63 @@
+{{define "content"}}
+<div style="margin-bottom: 20px;">
+    <h1 style="font-size: 20px; font-weight: 700; color: var(--coklat-900);">Audit Log Aktivitas</h1>
+    <p style="font-size: 13px; color: var(--teks-redup);">Catatan audit riwayat perubahan data, absensi, kalkulasi gaji, dan penutupan periode.</p>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h2 class="card-title">Filter Audit Log</h2>
+        <form method="GET" action="/audit" class="form-inline">
+            <label class="form-label" style="margin: 0;" for="filter-aksi">Aksi:</label>
+            <select name="aksi" id="filter-aksi" class="form-control" style="width: auto;" onchange="this.form.submit()">
+                <option value="">-- Semua Aksi --</option>
+                <option value="ABSEN_MANUAL" {{if eq .FilterAksi "ABSEN_MANUAL"}}selected{{end}}>ABSEN_MANUAL</option>
+                <option value="HITUNG" {{if eq .FilterAksi "HITUNG"}}selected{{end}}>HITUNG</option>
+                <option value="AJUKAN_TUTUP" {{if eq .FilterAksi "AJUKAN_TUTUP"}}selected{{end}}>AJUKAN_TUTUP</option>
+                <option value="TUTUP_PERIODE" {{if eq .FilterAksi "TUTUP_PERIODE"}}selected{{end}}>TUTUP_PERIODE</option>
+                <option value="KOREKSI" {{if eq .FilterAksi "KOREKSI"}}selected{{end}}>KOREKSI</option>
+                <option value="UBAH_UPAH" {{if eq .FilterAksi "UBAH_UPAH"}}selected{{end}}>UBAH_UPAH</option>
+            </select>
+            {{if .FilterAksi}}
+            <a href="/audit" class="btn btn-sm btn-outline">Reset</a>
+            {{end}}
+        </form>
+    </div>
+    <div class="card-body" style="padding: 0;">
+        <div class="table-responsive">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>Waktu</th>
+                        <th>Pengguna</th>
+                        <th>Aksi</th>
+                        <th>Entitas</th>
+                        <th>ID Entitas</th>
+                        <th>Detail Keterangan</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {{if .Logs}}
+                        {{range .Logs}}
+                        <tr>
+                            <td style="white-space: nowrap;">{{dateTimeID .Waktu}}</td>
+                            <td><strong>{{.Username}}</strong></td>
+                            <td><span class="badge badge-periode-CALCULATED">{{.Aksi}}</span></td>
+                            <td>{{.Entitas}}</td>
+                            <td>{{if .EntitasID}}{{.EntitasID}}{{else}}-{{end}}</td>
+                            <td>{{.Detail}}</td>
+                        </tr>
+                        {{end}}
+                    {{else}}
+                        <tr>
+                            <td colspan="6" class="col-center" style="padding: 24px; color: var(--teks-redup);">
+                                Belum ada catatan audit log.
+                            </td>
+                        </tr>
+                    {{end}}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{{end}}

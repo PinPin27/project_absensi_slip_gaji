@@ -1,0 +1,94 @@
+{{define "content"}}
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+    <div>
+        <h1 style="font-size: 20px; font-weight: 700; color: var(--coklat-900);">Data Pekerja</h1>
+        <p style="font-size: 13px; color: var(--teks-redup);">Kelola data seluruh pekerja konveksi (harian dan bulanan) beserta riwayat upah</p>
+    </div>
+    <a href="/pekerja/tambah" class="btn btn-primary">+ Tambah Pekerja</a>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h2 class="card-title">Filter Pekerja</h2>
+        <form method="GET" action="/pekerja" class="form-inline">
+            <label class="form-label" style="margin: 0;" for="filter-jenis">Jenis:</label>
+            <select name="jenis" id="filter-jenis" class="form-control" style="width: auto;">
+                <option value="">-- Semua Jenis --</option>
+                <option value="HARIAN" {{if eq .FilterJenis "HARIAN"}}selected{{end}}>HARIAN</option>
+                <option value="BULANAN" {{if eq .FilterJenis "BULANAN"}}selected{{end}}>BULANAN</option>
+            </select>
+
+            <label class="form-label" style="margin: 0; margin-left: 10px;" for="filter-status">Status:</label>
+            <select name="status" id="filter-status" class="form-control" style="width: auto;">
+                <option value="">-- Semua Status --</option>
+                <option value="aktif" {{if eq .FilterStatus "aktif"}}selected{{end}}>Aktif</option>
+                <option value="nonaktif" {{if eq .FilterStatus "nonaktif"}}selected{{end}}>Non-Aktif</option>
+            </select>
+
+            <button type="submit" class="btn btn-outline" style="padding: 6px 12px;">Terapkan</button>
+            {{if or .FilterJenis .FilterStatus}}
+            <a href="/pekerja" class="btn btn-outline" style="padding: 6px 12px;">Reset</a>
+            {{end}}
+        </form>
+    </div>
+    <div class="card-body" style="padding: 0;">
+        <div class="table-responsive">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>Kode</th>
+                        <th>Nama Pekerja</th>
+                        <th>Jenis</th>
+                        <th>Tgl Mulai</th>
+                        <th>Tgl Berhenti</th>
+                        <th class="col-money">Upah Harian / Pokok</th>
+                        <th class="col-money">Gaji Bulanan</th>
+                        <th class="col-center">Status</th>
+                        <th class="col-center">Aksi</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {{if .Workers}}
+                        {{range .Workers}}
+                        <tr {{if not .Aktif}}style="opacity: 0.6; background-color: #FAF4F0;"{{end}}>
+                            <td><strong>{{.Kode}}</strong></td>
+                            <td>{{.Nama}}</td>
+                            <td><span class="badge {{if eq .Jenis "HARIAN"}}badge-periode-OPEN{{else}}badge-periode-CALCULATED{{end}}">{{.Jenis}}</span></td>
+                            <td>{{tanggalID .TglMulai}}</td>
+                            <td>{{if .TglBerhenti}}{{tanggalID .TglBerhenti}}{{else}}-{{end}}</td>
+                            <td class="col-money">{{rupiah .UpahHarianSaatIni}}</td>
+                            <td class="col-money">
+                                {{if .GajiBulananSaatIni}}
+                                    {{rupiah .GajiBulananSaatIni}}
+                                {{else}}
+                                    -
+                                {{end}}
+                            </td>
+                            <td class="col-center">
+                                {{if .Aktif}}
+                                <span class="badge badge-absensi-HADIR">Aktif</span>
+                                {{else}}
+                                <span class="badge badge-absensi-ALPA">Non-Aktif</span>
+                                {{end}}
+                            </td>
+                            <td class="col-center">
+                                <div class="btn-group" style="justify-content: center;">
+                                    <a href="/pekerja/detail?id={{.ID}}" class="btn btn-sm btn-outline">Detail & Upah</a>
+                                    <a href="/pekerja/ubah?id={{.ID}}" class="btn btn-sm btn-outline">Ubah</a>
+                                </div>
+                            </td>
+                        </tr>
+                        {{end}}
+                    {{else}}
+                        <tr>
+                            <td colspan="9" class="col-center" style="padding: 24px; color: var(--teks-redup);">
+                                Tidak ada data pekerja yang sesuai dengan filter.
+                            </td>
+                        </tr>
+                    {{end}}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{{end}}

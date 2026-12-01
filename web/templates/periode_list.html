@@ -1,0 +1,129 @@
+{{template "layout" .}}
+{{define "content"}}
+<div class="page-header">
+    <div class="page-header-left">
+        <h1 class="page-title">Daftar Periode</h1>
+        <p class="page-subtitle">Kelola periode penggajian mingguan / bulanan</p>
+    </div>
+    <div class="page-header-right">
+        {{if isAdmin .CurrentRole}}
+        <a href="/periode/tambah" class="btn btn-primary">+ Tambah Periode</a>
+        {{end}}
+    </div>
+</div>
+
+<!-- Filter Status -->
+<div class="filter-bar">
+    <a href="/periode" class="btn btn-sm {{if eq .FilterStatus ""}}btn-primary{{else}}btn-outline{{end}}">Semua</a>
+    <a href="/periode?status=OPEN" class="btn btn-sm {{if eq .FilterStatus "OPEN"}}btn-primary{{else}}btn-outline{{end}}">Open</a>
+    <a href="/periode?status=CALCULATED" class="btn btn-sm {{if eq .FilterStatus "CALCULATED"}}btn-primary{{else}}btn-outline{{end}}">Calculated</a>
+    <a href="/periode?status=CLOSED" class="btn btn-sm {{if eq .FilterStatus "CLOSED"}}btn-primary{{else}}btn-outline{{end}}">Closed</a>
+</div>
+
+<div class="card">
+    <div class="card-body p-0">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Jenis</th>
+                    <th>Tgl Mulai</th>
+                    <th>Tgl Selesai</th>
+                    <th>Status</th>
+                    <th>Pengajuan / Penutupan</th>
+                    <th>Aksi</th>
+                </tr>
+            </thead>
+            <tbody>
+                {{range $i, $p := .Periode}}
+                <tr>
+                    <td>{{add $i 1}}</td>
+                    <td>
+                        <span class="badge {{if eq $p.Jenis "MINGGUAN"}}badge-info{{else}}badge-purple{{end}}">
+                            {{$p.Jenis}}
+                        </span>
+                    </td>
+                    <td>{{formatDate $p.TglMulai}}</td>
+                    <td>{{formatDate $p.TglSelesai}}</td>
+                    <td>
+                        <span class="badge badge-periode-{{$p.Status}}">
+                            {{$p.Status}}
+                        </span>
+                    </td>
+                    <td>
+                        {{if eq $p.Status "CLOSED"}}
+                            <span style="font-size: 12px; color: var(--sukses);">
+                                Ditutup {{if $p.DitutupOlehNama}}oleh {{$p.DitutupOlehNama}}{{end}}
+                                {{if $p.DitutupPada}}<br><small class="text-muted">{{formatDate (derefTime $p.DitutupPada)}}</small>{{end}}
+                            </span>
+                        {{else if and (eq $p.Status "CALCULATED") $p.DiajukanPada}}
+                            <span style="font-size: 12px; color: var(--peringatan);">
+                                Diajukan {{if $p.DiajukanOlehNama}}oleh {{$p.DiajukanOlehNama}}{{end}}
+                                <br><small class="text-muted">{{formatDate (derefTime $p.DiajukanPada)}}</small>
+                            </span>
+                        {{else}}
+                            <span class="text-muted">-</span>
+                        {{end}}
+                    </td>
+                    <td>
+                        <div class="action-wrap">
+                        {{if isAdmin $.CurrentRole}}
+                            {{if eq $p.Status "OPEN"}}
+                            <form method="POST" action="/periode/hitung">
+                                <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+                                <input type="hidden" name="periode_id" value="{{$p.ID}}">
+                                <button type="submit" class="btn btn-sm btn-primary"
+                                    onclick="return confirm('Jalankan perhitungan gaji untuk periode ini?')">
+                                    Hitung
+                                </button>
+                            </form>
+                            {{else if eq $p.Status "CALCULATED"}}
+                            <a href="/periode/pratinjau?id={{$p.ID}}" class="btn btn-sm btn-outline">Pratinjau</a>
+                            <form method="POST" action="/periode/hitung">
+                                <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+                                <input type="hidden" name="periode_id" value="{{$p.ID}}">
+                                <button type="submit" class="btn btn-sm btn-outline"
+                                    onclick="return confirm('Hitung ulang gaji periode ini? Data hasil lama akan diperbarui.')">
+                                    Hitung Ulang
+                                </button>
+                            </form>
+                            {{if not $p.DiajukanPada}}
+                            <form method="POST" action="/periode/ajukan">
+                                <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+                                <input type="hidden" name="periode_id" value="{{$p.ID}}">
+                                <button type="submit" class="btn btn-sm btn-primary"
+                                    onclick="return confirm('Ajukan penutupan periode ini ke Pemilik?')">
+                                    Ajukan Tutup
+                                </button>
+                            </form>
+                            {{else}}
+                            <span class="badge badge-periode-CALCULATED" style="font-size: 11px;">Menunggu Pemilik</span>
+                            {{end}}
+                            {{else if eq $p.Status "CLOSED"}}
+                            <a href="/periode/pratinjau?id={{$p.ID}}" class="btn btn-sm btn-outline">Pratinjau</a>
+                            {{end}}
+                        {{else if isPemilik $.CurrentRole}}
+                            {{if ne $p.Status "OPEN"}}
+                            <a href="/periode/pratinjau?id={{$p.ID}}" class="btn btn-sm btn-outline">Pratinjau</a>
+                            {{end}}
+                            {{if and (eq $p.Status "CALCULATED") $p.DiajukanPada}}
+                            <a href="/periode/konfirmasi-tutup?id={{$p.ID}}" class="btn btn-sm btn-primary">
+                                Setujui &amp; Tutup
+                            </a>
+                            {{end}}
+                        {{end}}
+                        </div>
+                    </td>
+                </tr>
+                {{else}}
+                <tr>
+                    <td colspan="7" class="text-center text-muted" style="padding: 2rem;">
+                        Belum ada data periode penggajian.
+                    </td>
+                </tr>
+                {{end}}
+            </tbody>
+        </table>
+    </div>
+</div>
+{{end}}

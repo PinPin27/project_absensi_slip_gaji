@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cetak Semua Slip Gaji - Konveksi Mitra Jaya</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <style>
+        @media screen {
+            body {
+                background-color: #EDE8E3;
+                padding: 20px;
+            }
+            .slip-sheet {
+                background-color: #FFFFFF;
+                max-width: 800px;
+                margin: 0 auto 30px auto;
+                padding: 30px;
+                box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+                border-radius: 4px;
+            }
+            .no-print-bar {
+                max-width: 800px;
+                margin: 0 auto 20px auto;
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                background-color: #FFFFFF;
+                padding: 12px 20px;
+                border-radius: 4px;
+                box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+            }
+        }
+        @media print {
+            .no-print-bar {
+                display: none !important;
+            }
+            body {
+                background: none !important;
+                padding: 0 !important;
+                margin: 0 !important;
+            }
+            .slip-sheet {
+                box-shadow: none !important;
+                padding: 20px 25px !important;
+                page-break-after: always;
+                break-after: page;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="no-print-bar">
+        <div>
+            <strong>Cetak Massal Slip Gaji</strong> &bull; Total {{len .Slips}} Karyawan
+        </div>
+        <div style="display: flex; gap: 10px;">
+            <a href="/slip?periode_id={{.PeriodID}}" class="btn btn-outline btn-sm">← Kembali</a>
+            <button onclick="window.print()" class="btn btn-primary btn-sm">🖨 Cetak Sekarang</button>
+        </div>
+    </div>
+
+    {{range .Slips}}
+    <div class="slip-sheet">
+        <!-- Kop Slip Gaji -->
+        <div style="text-align: center; border-bottom: 2px solid #333; padding-bottom: 8px; margin-bottom: 16px;">
+            <h2 style="font-size: 18px; font-weight: bold; margin: 0; color: #000;">KONVEKSI MITRA JAYA</h2>
+            <p style="font-size: 11px; color: #444; margin: 2px 0 0 0;">Sistem Penggajian Pekerja Harian & Shift</p>
+            <h3 style="font-size: 13px; font-weight: bold; margin: 4px 0 0 0; text-transform: uppercase;">SLIP GAJI KARYAWAN</h3>
+        </div>
+
+        <!-- Identitas Karyawan & Periode -->
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 16px; font-size: 12px;">
+            <div>
+                <table style="width: 100%;">
+                    <tr>
+                        <td style="width: 90px; color: #555;">Nama</td>
+                        <td style="width: 8px;">:</td>
+                        <td><strong>{{.Pekerja.Nama}}</strong></td>
+                    </tr>
+                    <tr>
+                        <td style="color: #555;">Kode</td>
+                        <td>:</td>
+                        <td>{{.Pekerja.Kode}}</td>
+                    </tr>
+                    <tr>
+                        <td style="color: #555;">Jenis</td>
+                        <td>:</td>
+                        <td>{{.Pekerja.Jenis}}</td>
+                    </tr>
+                </table>
+            </div>
+            <div>
+                <table style="width: 100%;">
+                    <tr>
+                        <td style="width: 90px; color: #555;">Periode</td>
+                        <td style="width: 8px;">:</td>
+                        <td>{{.Periode.Jenis}} ({{formatDate .Periode.TglMulai}} s/d {{formatDate .Periode.TglSelesai}})</td>
+                    </tr>
+                    <tr>
+                        <td style="color: #555;">Kehadiran</td>
+                        <td>:</td>
+                        <td>{{.HasilGaji.HariHadir}} Hari Hadir, {{.HasilGaji.JamLembur}} Jam Lembur</td>
+                    </tr>
+                </table>
+            </div>
+        </div>
+
+        <!-- Rincian Komponen Gaji -->
+        <div style="margin-bottom: 16px;">
+            <table style="width: 100%; border-collapse: collapse; font-size: 11px;">
+                <thead>
+                    <tr style="border-top: 1px solid #333; border-bottom: 1px solid #333; background-color: #F8F8F8;">
+                        <th style="padding: 6px 8px; text-align: left;">Komponen</th>
+                        <th style="padding: 6px 8px; text-align: left;">Keterangan / Tanggal</th>
+                        <th style="padding: 6px 8px; text-align: right;">Qty</th>
+                        <th style="padding: 6px 8px; text-align: right;">Tarif</th>
+                        <th style="padding: 6px 8px; text-align: right;">Jumlah</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {{if .Rincian}}
+                        {{range .Rincian}}
+                        <tr style="border-bottom: 1px solid #E5E5E5;">
+                            <td style="padding: 5px 8px;">{{.Komponen}}</td>
+                            <td style="padding: 5px 8px;">
+                                {{if .Tanggal}}[{{formatDate (derefTime .Tanggal)}}] {{end}}{{.Keterangan}}
+                            </td>
+                            <td style="padding: 5px 8px; text-align: right;">{{if .Qty}}{{.Qty}}{{else}}-{{end}}</td>
+                            <td style="padding: 5px 8px; text-align: right;">{{if .Tarif}}{{rupiah (derefDecimal .Tarif)}}{{else}}-{{end}}</td>
+                            <td style="padding: 5px 8px; text-align: right; font-family: monospace;">{{rupiah .Jumlah}}</td>
+                        </tr>
+                        {{end}}
+                    {{else}}
+                        <tr style="border-bottom: 1px solid #E5E5E5;">
+                            <td style="padding: 5px 8px;">Gaji Pokok</td>
+                            <td style="padding: 5px 8px;">Gaji pokok periode</td>
+                            <td style="padding: 5px 8px; text-align: right;">{{.HasilGaji.HariHadir}} hari</td>
+                            <td style="padding: 5px 8px; text-align: right;">-</td>
+                            <td style="padding: 5px 8px; text-align: right;">{{rupiah .HasilGaji.GajiPokok}}</td>
+                        </tr>
+                        {{if .HasilGaji.Lembur.IsPositive}}
+                        <tr style="border-bottom: 1px solid #E5E5E5;">
+                            <td style="padding: 5px 8px;">Upah Lembur</td>
+                            <td style="padding: 5px 8px;">Lembur dibayar</td>
+                            <td style="padding: 5px 8px; text-align: right;">{{.HasilGaji.JamLembur}} jam</td>
+                            <td style="padding: 5px 8px; text-align: right;">-</td>
+                            <td style="padding: 5px 8px; text-align: right;">{{rupiah .HasilGaji.Lembur}}</td>
+                        </tr>
+                        {{end}}
+                    {{end}}
+                    <tr style="border-top: 2px solid #333; font-weight: bold; background-color: #F8F8F8;">
+                        <td colspan="4" style="padding: 7px 8px; text-align: right;">TOTAL GAJI DITERIMA</td>
+                        <td style="padding: 7px 8px; text-align: right; font-family: monospace; font-size: 12px;">
+                            {{rupiah .HasilGaji.Total}}
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Tanda Tangan -->
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 30px; margin-top: 24px; text-align: center; font-size: 11px;">
+            <div>
+                <p style="margin-bottom: 40px; color: #555;">Karyawan / Penerima,</p>
+                <p style="font-weight: bold; margin: 0;">( {{.Pekerja.Nama}} )</p>
+            </div>
+            <div>
+                <p style="margin-bottom: 40px; color: #555;">Konveksi Mitra Jaya,</p>
+                <p style="font-weight: bold; margin: 0;">( Manajemen / Pemilik )</p>
+            </div>
+        </div>
+    </div>
+    {{else}}
+    <div style="max-width: 800px; margin: 40px auto; text-align: center; color: #666;">
+        Tidak ada data slip gaji pada periode ini.
+    </div>
+    {{end}}
+</body>
+</html>
+

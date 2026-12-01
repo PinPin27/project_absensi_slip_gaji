@@ -1,0 +1,97 @@
+{{template "layout" .}}
+{{define "content"}}
+<div class="page-header">
+    <div class="page-header-left">
+        <h1 class="page-title">Tambah Koreksi Gaji (Cara A: Manual)</h1>
+        <p class="page-subtitle">Koreksi kesalahan gaji dari periode yang sudah ditutup untuk diterapkan pada periode terbuka berikutnya</p>
+    </div>
+    <div class="page-header-right">
+        <a href="/koreksi" class="btn btn-outline">← Kembali ke Daftar</a>
+    </div>
+</div>
+
+{{if not .ClosedPeriods}}
+<div class="alert alert-warning">
+    <strong>Perhatian:</strong> Belum ada periode penggajian yang berstatus ditutup (CLOSED). Koreksi hanya dapat diajukan untuk periode yang sudah selesai dan ditutup.
+</div>
+{{else}}
+<div class="card" style="max-width: 680px;">
+    <div class="card-header">
+        <h2 class="card-title">Formulir Koreksi Manual</h2>
+    </div>
+    <div class="card-body">
+        <form method="POST" action="/koreksi/tambah">
+            <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+
+            <div class="form-group" style="margin-bottom: 1.25rem;">
+                <label for="pekerja_id" class="form-label" style="font-weight: 600; display: block; margin-bottom: 0.4rem;">
+                    Pekerja <span class="text-danger">*</span>
+                </label>
+                <select name="pekerja_id" id="pekerja_id" class="form-control" required style="width: 100%; padding: 8px 12px; border: 1px solid var(--coklat-300); border-radius: 4px;">
+                    <option value="">-- Pilih Pekerja --</option>
+                    {{range .Workers}}
+                    <option value="{{.ID}}">
+                        [{{.Kode}}] {{.Nama}} ({{.Jenis}})
+                    </option>
+                    {{end}}
+                </select>
+            </div>
+
+            <div class="form-group" style="margin-bottom: 1.25rem;">
+                <label for="periode_asal_id" class="form-label" style="font-weight: 600; display: block; margin-bottom: 0.4rem;">
+                    Periode Asal (Yang Salah / CLOSED) <span class="text-danger">*</span>
+                </label>
+                <select name="periode_asal_id" id="periode_asal_id" class="form-control" required style="width: 100%; padding: 8px 12px; border: 1px solid var(--coklat-300); border-radius: 4px;">
+                    <option value="">-- Pilih Periode Asal --</option>
+                    {{range .ClosedPeriods}}
+                    <option value="{{.ID}}">
+                        #{{.ID}} - {{.Jenis}} ({{formatDate .TglMulai}} s/d {{formatDate .TglSelesai}})
+                    </option>
+                    {{end}}
+                </select>
+                <small class="text-muted" style="display: block; margin-top: 4px;">
+                    Hanya periode yang sudah ditutup permanen (CLOSED) yang dapat dikoreksi. Data periode asal tidak akan berubah.
+                </small>
+            </div>
+
+            <div class="form-group" style="margin-bottom: 1.25rem;">
+                <label for="selisih" class="form-label" style="font-weight: 600; display: block; margin-bottom: 0.4rem;">
+                    Nominal Selisih (Rp) <span class="text-danger">*</span>
+                </label>
+                <input type="text" name="selisih" id="selisih" class="form-control" required
+                    placeholder="Contoh: 50000 atau -25000"
+                    style="width: 100%; padding: 8px 12px; border: 1px solid var(--coklat-300); border-radius: 4px;">
+                <div style="background-color: var(--coklat-100); padding: 8px 12px; border-radius: 4px; margin-top: 6px; font-size: 12px; color: var(--teks);">
+                    <strong>Panduan Tanda:</strong><br>
+                    &bull; <strong>Positif (+)</strong>: Jika periode lalu <em>kurang bayar</em> (perusahaan menambah uang ke pekerja pada periode baru).<br>
+                    &bull; <strong>Negatif (-)</strong>: Jika periode lalu <em>lebih bayar</em> (perusahaan memotong uang dari gaji pekerja pada periode baru).
+                </div>
+            </div>
+
+            <div class="form-group" style="margin-bottom: 1.5rem;">
+                <label for="alasan" class="form-label" style="font-weight: 600; display: block; margin-bottom: 0.4rem;">
+                    Alasan Koreksi <span class="text-danger">*</span>
+                </label>
+                <textarea name="alasan" id="alasan" rows="3" class="form-control" required
+                    placeholder="Jelaskan alasan atau kesalahan yang dikoreksi (misal: lembur 2 jam belum terhitung pada 27/10)"
+                    style="width: 100%; padding: 8px 12px; border: 1px solid var(--coklat-300); border-radius: 4px;"></textarea>
+            </div>
+
+            <div class="alert alert-info" style="margin-bottom: 1.5rem; font-size: 13px;">
+                ℹ <strong>Penerapan Otomatis:</strong> Nilai koreksi ini akan otomatis dibayarkan / diperhitungkan pada periode terbuka berikutnya (non-CLOSED) yang sesuai dengan jenis pekerja.
+            </div>
+
+            <div style="display: flex; gap: 10px;">
+                <button type="submit" class="btn btn-primary" style="padding: 8px 20px;">
+                    Simpan Koreksi
+                </button>
+                <a href="/koreksi" class="btn btn-outline" style="padding: 8px 16px;">
+                    Batal
+                </a>
+            </div>
+        </form>
+    </div>
+</div>
+{{end}}
+{{end}}
+

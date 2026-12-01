@@ -1,0 +1,49 @@
+{{template "layout" .}}
+{{define "content"}}
+<div class="page-header">
+    <div class="page-header-left">
+        <h1 class="page-title">Riwayat Kasbon</h1>
+        <p class="page-subtitle">Detail pinjaman & potongan per periode</p>
+    </div>
+    <div class="page-header-right">
+        <a href="/kasbon" class="btn btn-outline">← Kembali</a>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-body p-0">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Tanggal</th>
+                    <th>Jumlah Pinjam</th>
+                    <th>Total Potongan</th>
+                    <th>Sisa Saldo</th>
+                    <th>Keterangan</th>
+                </tr>
+            </thead>
+            <tbody>
+                {{range $i, $k := .Kasbon}}
+                <tr>
+                    <td>{{add $i 1}}</td>
+                    <td>{{formatDate $k.Tanggal}}</td>
+                    <td class="text-right">{{rupiah $k.Jumlah}}</td>
+                    <td class="text-right text-danger">{{rupiah $k.TotalPotongan}}</td>
+                    <td class="text-right {{if $k.SisaSaldo.IsPositive}}text-warning{{else}}text-success{{end}}">
+                        {{rupiah $k.SisaSaldo}}
+                    </td>
+                    <td>{{$k.Keterangan}}</td>
+                </tr>
+                {{else}}
+                <tr>
+                    <td colspan="6" class="text-center text-muted" style="padding: 2rem;">
+                        Tidak ada riwayat kasbon untuk pekerja ini.
+                    </td>
+                </tr>
+                {{end}}
+            </tbody>
+        </table>
+    </div>
+</div>
+{{end}}

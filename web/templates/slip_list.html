@@ -1,0 +1,92 @@
+{{template "layout" .}}
+{{define "content"}}
+<div class="page-header">
+    <div class="page-header-left">
+        <h1 class="page-title">Slip Gaji Karyawan</h1>
+        <p class="page-subtitle">Lihat, cetak, atau unduh slip gaji per pekerja maupun cetak massal</p>
+    </div>
+    <div class="page-header-right">
+        {{if .SelectedPeriodID}}
+        <a href="/slip/cetak-semua?periode_id={{.SelectedPeriodID}}" target="_blank" class="btn btn-primary">
+            🖨 Cetak Semua Slip
+        </a>
+        {{end}}
+    </div>
+</div>
+
+<!-- Pemilihan Periode -->
+<div class="card" style="margin-bottom: 20px;">
+    <div class="card-body">
+        <form method="GET" action="/slip" style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">
+            <label for="periode_id" style="font-weight: 600; font-size: 13px;">Pilih Periode Penggajian:</label>
+            <select name="periode_id" id="periode_id" class="form-control" style="min-width: 280px; padding: 6px 12px; border: 1px solid var(--coklat-300); border-radius: 4px;" onchange="this.form.submit()">
+                {{range .Periods}}
+                <option value="{{.ID}}" {{if eq .ID $.SelectedPeriodID}}selected{{end}}>
+                    #{{.ID}} - {{.Jenis}} ({{formatDate .TglMulai}} s/d {{formatDate .TglSelesai}}) [{{.Status}}]
+                </option>
+                {{else}}
+                <option value="">Belum ada periode yang dihitung</option>
+                {{end}}
+            </select>
+            <button type="submit" class="btn btn-outline btn-sm">Tampilkan</button>
+        </form>
+    </div>
+</div>
+
+{{if not .Periods}}
+<div class="alert alert-warning">
+    Belum ada data periode yang telah dihitung (hasil gaji belum tersedia). Silakan jalankan perhitungan gaji pada menu Periode terlebih dahulu.
+</div>
+{{else if .Slips}}
+<div class="card">
+    <div class="card-header" style="display: flex; justify-content: space-between; align-items: center;">
+        <h2 class="card-title">Daftar Slip Gaji Periode Ini</h2>
+        <span class="text-muted" style="font-size: 12px;">Total: {{len .Slips}} Karyawan</span>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Kode</th>
+                        <th>Nama Pekerja</th>
+                        <th>Jenis</th>
+                        <th class="text-right">Hadir</th>
+                        <th class="text-right">Lembur</th>
+                        <th class="text-right">Total Diterima</th>
+                        <th class="text-center">Aksi</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {{range $i, $s := .Slips}}
+                    <tr>
+                        <td>{{add $i 1}}</td>
+                        <td><span class="badge badge-secondary">{{$s.Pekerja.Kode}}</span></td>
+                        <td><strong>{{$s.Pekerja.Nama}}</strong></td>
+                        <td>{{$s.Pekerja.Jenis}}</td>
+                        <td class="text-right">{{$s.HasilGaji.HariHadir}} hari</td>
+                        <td class="text-right">{{$s.HasilGaji.JamLembur}} jam</td>
+                        <td class="text-right"><strong class="text-success">{{rupiah $s.HasilGaji.Total}}</strong></td>
+                        <td class="text-center">
+                            <a href="/slip/detail?hasil_gaji_id={{$s.HasilGaji.ID}}" class="btn btn-sm btn-outline">
+                                Lihat Slip
+                            </a>
+                            <a href="/slip/pdf?hasil_gaji_id={{$s.HasilGaji.ID}}" target="_blank" class="btn btn-sm btn-primary">
+                                Unduh PDF
+                            </a>
+                        </td>
+                    </tr>
+                    {{end}}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{{else}}
+<div class="alert alert-info">
+    Tidak ada data hasil gaji pada periode ini.
+</div>
+{{end}}
+{{end}}
+

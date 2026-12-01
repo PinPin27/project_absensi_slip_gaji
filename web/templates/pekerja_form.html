@@ -1,0 +1,164 @@
+{{define "content"}}
+<div style="margin-bottom: 20px;">
+    <a href="/pekerja" style="font-size: 13px; color: var(--merah-700); text-decoration: none;">&larr; Kembali ke Daftar Pekerja</a>
+    <h1 style="font-size: 20px; font-weight: 700; color: var(--coklat-900); margin-top: 6px;">
+        {{if .IsEdit}}Ubah Data Pekerja: {{.Worker.Nama}}{{else}}Tambah Pekerja Baru{{end}}
+    </h1>
+    <p style="font-size: 13px; color: var(--teks-redup);">
+        {{if .IsEdit}}Perbarui identitas dan status pekerja. Perubahan upah dilakukan terpisah di menu riwayat upah.{{else}}Isi data pekerja dan upah awal saat mulai bekerja.{{end}}
+    </p>
+</div>
+
+<div class="card" style="max-width: 650px;">
+    <div class="card-header">
+        <h2 class="card-title">{{if .IsEdit}}Formulir Ubah Pekerja{{else}}Formulir Pekerja Baru{{end}}</h2>
+    </div>
+    <div class="card-body">
+        <form method="POST" action="{{if .IsEdit}}/pekerja/ubah{{else}}/pekerja/tambah{{end}}">
+            <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+            {{if .IsEdit}}
+            <input type="hidden" name="id" value="{{.Worker.ID}}">
+            {{end}}
+
+            {{if .IsEdit}}
+            <div class="form-row">
+                <div class="form-col">
+                    <div class="form-group">
+                        <label class="form-label">Kode Pekerja</label>
+                        <input type="text" class="form-control" value="{{.Worker.Kode}}" readonly style="background-color: var(--coklat-100);">
+                    </div>
+                </div>
+                <div class="form-col">
+                    <div class="form-group">
+                        <label class="form-label" for="jenis">Jenis Pekerja</label>
+                        <select id="jenis" name="jenis" class="form-control" required onchange="toggleGajiBulanan()">
+                            <option value="HARIAN" {{if eq .Worker.Jenis "HARIAN"}}selected{{end}}>HARIAN (Upah Harian)</option>
+                            <option value="BULANAN" {{if eq .Worker.Jenis "BULANAN"}}selected{{end}}>BULANAN (Gaji Bulanan Tetap)</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+            {{else}}
+            <div class="form-group">
+                <label class="form-label" for="jenis">Jenis Pekerja</label>
+                <select id="jenis" name="jenis" class="form-control" required onchange="toggleGajiBulanan()">
+                    <option value="HARIAN">HARIAN (Upah Harian)</option>
+                    <option value="BULANAN">BULANAN (Gaji Bulanan Tetap)</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="shift_id">Shift Kerja Awal</label>
+                <select id="shift_id" name="shift_id" class="form-control" required>
+                    {{if .Shifts}}
+                        {{range .Shifts}}
+                        <option value="{{.ID}}">{{.Nama}} ({{.JamMulai}} - {{.JamSelesai}})</option>
+                        {{end}}
+                    {{else}}
+                        <option value="1">Pagi (07:00:00 - 15:00:00)</option>
+                        <option value="2">Siang (15:00:00 - 23:00:00)</option>
+                    {{end}}
+                </select>
+                <small style="font-size: 11px; color: var(--teks-redup); display: block; margin-top: 4px;">
+                    Shift ini diterapkan sebagai jadwal awal pekerja mulai minggu pertama masuk kerja.
+                </small>
+            </div>
+            {{end}}
+
+            <div class="form-group">
+                <label class="form-label" for="nama">Nama Lengkap Pekerja</label>
+                <input type="text" id="nama" name="nama" class="form-control" required
+                    {{if .IsEdit}}value="{{.Worker.Nama}}"{{else}}placeholder="Contoh: Budi Santoso"{{end}}>
+            </div>
+
+            <div class="form-row">
+                <div class="form-col">
+                    <div class="form-group">
+                        <label class="form-label" for="tgl_mulai">Tanggal Mulai Bekerja</label>
+                        <input type="date" id="tgl_mulai" name="tgl_mulai" class="form-control" required
+                            value="{{if .IsEdit}}{{tanggal .Worker.TglMulai}}{{else}}{{.Today}}{{end}}">
+                    </div>
+                </div>
+                <div class="form-col">
+                    <div class="form-group">
+                        <label class="form-label" for="tgl_berhenti">Tanggal Berhenti (Opsional)</label>
+                        <input type="date" id="tgl_berhenti" name="tgl_berhenti" class="form-control"
+                            value="{{if .IsEdit}}{{if .Worker.TglBerhenti}}{{tanggal .Worker.TglBerhenti}}{{end}}{{end}}">
+                        <small style="font-size: 11px; color: var(--teks-redup);">Kosongkan jika pekerja masih aktif bekerja.</small>
+                    </div>
+                </div>
+            </div>
+
+            {{if .IsEdit}}
+            <div class="form-group" style="margin-top: 10px;">
+                <label class="form-label">Status Pekerja</label>
+                <div style="display: flex; gap: 20px; align-items: center; margin-top: 6px;">
+                    <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 13px;">
+                        <input type="radio" name="aktif" value="1" {{if .Worker.Aktif}}checked{{end}}>
+                        <strong>Aktif</strong> (Menerima jadwal dan absensi)
+                    </label>
+                    <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 13px;">
+                        <input type="radio" name="aktif" value="0" {{if not .Worker.Aktif}}checked{{end}}>
+                        <strong style="color: var(--bahaya);">Non-Aktif</strong> (Sudah berhenti bekerja)
+                    </label>
+                </div>
+            </div>
+            {{else}}
+            <!-- Bagian Upah Awal Hanya untuk Tambah Baru -->
+            <div style="margin-top: 20px; padding-top: 16px; border-top: 1px dashed var(--coklat-300);">
+                <h3 style="font-size: 14px; font-weight: 600; color: var(--coklat-900); margin-bottom: 12px;">Data Upah Awal</h3>
+
+                <div class="form-row">
+                    <div class="form-col">
+                        <div class="form-group">
+                            <label class="form-label" for="upah_harian">
+                                Upah Harian (Rp)
+                                <span style="font-size: 11px; font-weight: normal; color: var(--teks-redup);">(Dasar upah harian / tarif potongan alpa)</span>
+                            </label>
+                            <input type="number" id="upah_harian" name="upah_harian" class="form-control" required placeholder="Contoh: 100000" min="1">
+                        </div>
+                    </div>
+                    <div class="form-col" id="col-gaji-bulanan" style="display: none;">
+                        <div class="form-group">
+                            <label class="form-label" for="gaji_bulanan">
+                                Gaji Bulanan Tetap (Rp)
+                                <span style="font-size: 11px; font-weight: normal; color: var(--teks-redup);">(Wajib untuk pekerja bulanan)</span>
+                            </label>
+                            <input type="number" id="gaji_bulanan" name="gaji_bulanan" class="form-control" placeholder="Contoh: 3500000" min="1">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="alasan_upah">Alasan / Keterangan Upah Awal</label>
+                    <input type="text" id="alasan_upah" name="alasan_upah" class="form-control" value="Upah awal" placeholder="Contoh: Upah awal / Sesuai UMK">
+                </div>
+            </div>
+            {{end}}
+
+            <div style="margin-top: 24px; display: flex; gap: 10px;">
+                <button type="submit" class="btn btn-primary">{{if .IsEdit}}Simpan Perubahan{{else}}Simpan Pekerja Baru{{end}}</button>
+                <a href="/pekerja" class="btn btn-outline">Batal</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+function toggleGajiBulanan() {
+    var jenis = document.getElementById('jenis').value;
+    var col = document.getElementById('col-gaji-bulanan');
+    var inputGaji = document.getElementById('gaji_bulanan');
+    if (col && inputGaji) {
+        if (jenis === 'BULANAN') {
+            col.style.display = 'block';
+            inputGaji.required = true;
+        } else {
+            col.style.display = 'none';
+            inputGaji.required = false;
+        }
+    }
+}
+window.onload = toggleGajiBulanan;
+</script>
+{{end}}

@@ -1,0 +1,57 @@
+{{template "layout" .}}
+{{define "content"}}
+<div class="page-header">
+    <div class="page-header-left">
+        <h1 class="page-title">Daftar Kasbon</h1>
+        <p class="page-subtitle">Catatan pinjaman / kasbon seluruh pekerja</p>
+    </div>
+    <div class="page-header-right">
+        <a href="/kasbon/tambah" class="btn btn-primary">+ Catat Kasbon</a>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-body p-0">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Kode</th>
+                    <th>Nama Pekerja</th>
+                    <th>Tanggal</th>
+                    <th>Jumlah Pinjam</th>
+                    <th>Total Potongan</th>
+                    <th>Sisa Saldo</th>
+                    <th>Keterangan</th>
+                    <th>Aksi</th>
+                </tr>
+            </thead>
+            <tbody>
+                {{range $i, $k := .Kasbon}}
+                <tr>
+                    <td>{{add $i 1}}</td>
+                    <td><span class="badge badge-secondary">{{$k.PekerjaKode}}</span></td>
+                    <td><strong>{{$k.PekerjaNama}}</strong></td>
+                    <td>{{formatDate $k.Tanggal}}</td>
+                    <td class="text-right">{{rupiah $k.Jumlah}}</td>
+                    <td class="text-right text-danger">{{rupiah $k.TotalPotongan}}</td>
+                    <td class="text-right {{if $k.SisaSaldo.IsPositive}}text-warning{{else}}text-success{{end}}">
+                        {{rupiah $k.SisaSaldo}}
+                    </td>
+                    <td>{{$k.Keterangan}}</td>
+                    <td>
+                        <a href="/kasbon/detail?pekerja_id={{$k.PekerjaID}}" class="btn btn-sm btn-outline">Riwayat</a>
+                    </td>
+                </tr>
+                {{else}}
+                <tr>
+                    <td colspan="9" class="text-center text-muted" style="padding: 2rem;">
+                        Belum ada data kasbon.
+                    </td>
+                </tr>
+                {{end}}
+            </tbody>
+        </table>
+    </div>
+</div>
+{{end}}
